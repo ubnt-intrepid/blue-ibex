@@ -18,31 +18,6 @@ from the machine you work on. CI can be added later without changing anything be
 | Keyboard (X11 / Wayland) | `jp` layout, `jp106` model, `ctrl:nocaps` |
 | Security keys | `pam-u2f`, `pamu2fcfg`, `yubikey-manager` installed for U2F/FIDO2 login |
 
-## Repository layout
-
-```
-Containerfile                  # image build definition (2-stage)
-build_files/build.sh           # build-time customization script
-system_files/                  # files copied verbatim into the image's /
-  etc/vconsole.conf
-  etc/X11/xorg.conf.d/00-keyboard.conf
-  var/usrlocal/share/kbd/keymaps/jp106-nocaps.map
-.gitignore
-LICENSE                        # Apache-2.0
-```
-
-### How the build works
-
-1. A throwaway `ctx` stage (`FROM scratch`) carries `build_files/` and
-   `system_files/` as build context.
-2. The final stage starts from `ghcr.io/ublue-os/base-main:latest`, mounts that
-   context at `/ctx`, runs `/ctx/build.sh` (which copies `system_files/` to `/` and
-   installs packages), then runs `bootc container lint` to validate the result.
-
-`system_files/var/usrlocal/...` looks odd on purpose: on ostree/bootc systems
-`/usr/local` is a symlink to `/var/usrlocal`, so the keymap ends up at the
-`/usr/local/share/kbd/keymaps/...` path referenced by `vconsole.conf`.
-
 ## Prerequisites
 
 - Linux on the **target architecture** (x86_64 for these images). Cross-arch OS
@@ -86,11 +61,11 @@ ls -l /usr/local/share/kbd/keymaps/
 
 ```bash
 # Tag and push (example: GitHub Container Registry)
-podman tag localhost/blue-ibex:latest ghcr.io/<you>/blue-ibex:latest
-podman push ghcr.io/<you>/blue-ibex:latest
+podman tag localhost/blue-ibex:latest ghcr.io/ubnt-intrepid/blue-ibex:latest
+podman push ghcr.io/ubnt-intrepid/blue-ibex:latest
 
 # On the target machine
-sudo bootc switch ghcr.io/<you>/blue-ibex:latest
+sudo bootc switch ghcr.io/ubnt-intrepid/blue-ibex:latest
 sudo systemctl reboot
 ```
 
@@ -100,7 +75,7 @@ Unsigned images are accepted by default. If you later sign the image with
 On older systems without `bootc switch`, the equivalent is:
 
 ```bash
-sudo rpm-ostree rebase ostree-unverified-registry:ghcr.io/<you>/blue-ibex:latest
+sudo rpm-ostree rebase ostree-unverified-registry:ghcr.io/ubnt-intrepid/blue-ibex:latest
 ```
 
 ### Option B — directly from local podman storage (build host only)
@@ -164,13 +139,13 @@ version control:
 
 ```bash
 cosign generate-key-pair
-podman push ghcr.io/<you>/blue-ibex:latest
+podman push ghcr.io/ubnt-intrepid/blue-ibex:latest
 
 # Sign the pushed digest
-cosign sign --key cosign.key ghcr.io/<you>/blue-ibex@sha256:<digest>
+cosign sign --key cosign.key ghcr.io/ubnt-intrepid/blue-ibex@sha256:<digest>
 
 # Verify before deploying
-cosign verify --key cosign.pub ghcr.io/<you>/blue-ibex:latest
+cosign verify --key cosign.pub ghcr.io/ubnt-intrepid/blue-ibex:latest
 ```
 
 To enforce signatures on the host, install `cosign.pub` (commonly under
@@ -186,5 +161,3 @@ To enforce signatures on the host, install `cosign.pub` (commonly under
   `Containerfile` if you want reproducible builds.
 - Cache mounts for `/var/cache` and `/var/log` speed up repeat builds but do not
   leak into the final image.
-- This repository has no git history yet — consider committing the initial state
-  before your first customization.
