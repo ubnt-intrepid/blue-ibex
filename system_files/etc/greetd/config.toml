@@ -1,0 +1,9 @@
+[terminal]
+# Use the first VT. greetd.service conflicts with getty@tty1.service,
+# so systemd will stop the getty automatically.
+vt = 1
+
+[default_session]
+# `start-sway` is Fedora's wrapper: it imports environment.d and starts Sway.
+command = "tuigreet --time --remember --asterisks --cmd start-sway"
+user = "greetd"

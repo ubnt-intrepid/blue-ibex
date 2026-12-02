@@ -14,6 +14,10 @@ from the machine you work on. CI can be added later without changing anything be
 
 | Area | Change |
 |---|---|
+| Desktop | Sway, built on Fedora's `sway-config-fedora` defaults (Waybar, foot, rofi, dunst) |
+| Login manager | `greetd` + `tuigreet` on VT 1 (instead of SDDM) |
+| Japanese input | `fcitx5` + `fcitx5-skk`, autostarted; new users get SKK as the default input method |
+| Fonts | Noto Sans CJK (`google-noto-sans-cjk-fonts`) |
 | Keyboard (console) | Japanese `jp106` keymap with Caps Lock remapped to Control (`jp106-nocaps`) |
 | Keyboard (X11 / Wayland) | `jp` layout, `jp106` model, `ctrl:nocaps` |
 | Security keys | `pam-u2f`, `pamu2fcfg`, `yubikey-manager` installed for U2F/FIDO2 login |
@@ -48,9 +52,43 @@ podman run --rm -it localhost/blue-ibex:latest bash
 
 # inside the container:
 rpm -q pam-u2f pamu2fcfg yubikey-manager
+rpm -q sway greetd tuigreet fcitx5 fcitx5-skk
 cat /etc/vconsole.conf
+cat /etc/greetd/config.toml
 ls -l /usr/local/share/kbd/keymaps/
 ```
+
+## Desktop and Japanese input
+
+- The graphical session is Sway using Fedora's `sway-config-fedora` defaults.
+  System-wide additions live in `/etc/sway/config.d/` (currently only
+  `10-keyboard.conf`); per-user overrides go in `~/.config/sway/config.d/`.
+- `greetd` + `tuigreet` is the login manager. It runs on VT 1 and launches
+  `start-sway`, so the Fedora environment handling (including
+  `/etc/environment.d/`) is applied.
+- `fcitx5` starts automatically with the session via an XDG autostart entry
+  (not `fcitx5-autostart`, whose `/etc/profile.d` script still exports the
+  legacy `GTK_IM_MODULE`). The default toggle key is Ctrl+Space; SKK is
+  pre-selected as the default input method.
+- `/etc/environment.d/90-fcitx5.conf` keeps the IM environment minimal:
+  - `XMODIFIERS=@im=fcitx` for X11 / XWayland clients (XIM)
+  - `QT_IM_MODULE=fcitx` for Qt 5 / Qt < 6.8
+  - `QT_IM_MODULES=wayland;fcitx` for Qt 6.7+ (takes precedence over
+    `QT_IM_MODULE`)
+  - `GTK_IM_MODULE` is intentionally unset so GTK3/4 use Wayland's native
+    text-input protocol.
+- `/etc/skel/.config/fcitx5/profile` is only copied when a user is created, so
+  **existing users** need to configure it once:
+
+  ```bash
+  fcitx5-configtool   # add "SKK" and make it the default
+  ```
+
+  or copy the skel profile into their own home and re-login:
+
+  ```bash
+  install -Dm644 /etc/skel/.config/fcitx5/profile ~/.config/fcitx5/profile
+  ```
 
 ## Deploying to a host
 
@@ -122,10 +160,15 @@ sudo bootc rollback           # or: sudo rpm-ostree rollback
 
 ## Making changes
 
-- **Add a package**: append it to the `dnf5 install -y` list in
-  `build_files/build.sh`.
+- **Add a package**: append it to a `dnf5 install -y` invocation (or the
+  `sway_packages` array) in `build_files/build.sh`.
 - **Change files/config**: drop them under `system_files/` using their absolute
-  path (e.g. `system_files/etc/foo.conf` → `/etc/foo.conf`).
+  path (e.g. `system_files/etc/foo.conf` → `/etc/foo.conf`). They are copied
+  after package installation, so they override package defaults.
+- **Change the Sway defaults**: add `system_files/etc/sway/config.d/*.conf`
+  (e.g. `10-keyboard.conf`). Per-user overrides belong in
+  `~/.config/sway/config.d/`.
+- **Change the login manager**: edit `system_files/etc/greetd/config.toml`.
 - **Enable a service**: uncomment/add `systemctl enable <unit>` in
   `build_files/build.sh`.
 - **Rebase onto a new base**: change the `FROM` line in the `Containerfile`.
