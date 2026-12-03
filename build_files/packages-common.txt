@@ -1,0 +1,61 @@
+# Packages shared by all desktop profiles.
+# One package per line. Blank lines and # comments are ignored.
+#
+# Keep this file focused on compositor-independent, generally required
+# components. Desktop-specific shells (bars, launchers, terminals, etc.) belong
+# in profiles/<name>/packages.txt. Optional GUI helpers are grouped at the end
+# so they are easy to remove for a leaner image.
+
+# Security keys and authentication
+pam-u2f
+pamu2fcfg
+yubikey-manager
+pam_oo7
+fprintd-pam
+
+# Login manager
+greetd
+tuigreet
+
+# Japanese input
+# fcitx5-autostart is intentionally not used: its /etc/profile.d script
+# exports GTK_IM_MODULE, which is discouraged on Wayland. We ship our own
+# XDG autostart entry in system_files/etc/xdg/autostart/ instead.
+fcitx5
+fcitx5-skk
+fcitx5-configtool
+fcitx5-gtk
+fcitx5-qt
+google-noto-sans-cjk-fonts
+
+# Graphics drivers
+mesa-dri-drivers
+mesa-vulkan-drivers
+
+# Wayland and desktop integration
+libnotify
+lxqt-policykit
+pinentry-gnome3
+playerctl
+polkit
+pulseaudio-utils
+wl-clipboard
+xdg-desktop-portal-gtk
+xdg-user-dirs
+xorg-x11-server-Xwayland
+
+# Hardware and system integration
+bolt
+plymouth-system-theme
+tuned-ppd
+tuned-switcher
+
+# gvfs backends used by portals and applications
+gvfs
+
+# Optional desktop utilities.
+# These are compositor-independent GUI helpers. Remove the ones you do not use
+# to keep the common layer smaller.
+blueman
+network-manager-applet
+pavucontrol

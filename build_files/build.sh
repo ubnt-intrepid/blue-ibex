@@ -1,113 +1,61 @@
 #!/bin/bash
 
-set -ouex pipefail
+set -euo pipefail
 
-### Install packages
-
-# Packages can be installed from any enabled yum repo on the image.
-# RPMfusion repos are available by default in ublue main images
-# List of rpmfusion packages can be found here:
-# https://mirrors.rpmfusion.org/mirrorlist?path=free/fedora/updates/43/x86_64/repoview/index.html&protocol=https&redirect=1
-
-# this installs a package from fedora repos
-dnf5 install -y \
-    pam-u2f \
-    pamu2fcfg \
-    yubikey-manager
-
-### Sway desktop + Japanese input
+### Build a blue-ibex profile
 #
-# Based on the Fedora Sway Atomic package set (Fedora 45 branch):
-# https://forge.fedoraproject.org/atomic-desktops/config/src/branch/f45/packages/sway-atomic.yaml
-# The only intentional differences are:
-#   - sddm + sddm-wayland-sway are replaced by greetd + tuigreet
-#   - fcitx5/SKK and a CJK font are added
+# The build context is mounted at /ctx. PROFILE selects which directory under
+# profiles/ supplies the profile-specific packages and system files.
 
-sway_packages=(
-    # Sway session and Fedora's recommended configuration
-    sway
-    sway-config-fedora
-    sway-systemd
-    swaybg
-    swayidle
-    swaylock
-    waybar
-    foot
-    rofi
-    dunst
-    xdg-user-dirs
-    libnotify
+PROFILE="${PROFILE:-sway}"
+readonly REPO_ROOT="/ctx"
+readonly COMMON_PACKAGES="${REPO_ROOT}/build_files/packages-common.txt"
+readonly PROFILE_DIR="${REPO_ROOT}/profiles/${PROFILE}"
 
-    # Fedora Sway Atomic desktop integration
-    NetworkManager-openconnect-gnome
-    NetworkManager-openvpn-gnome
-    Thunar
-    blueman
-    bolt
-    fprintd-pam
-    grim
-    gvfs
-    gvfs-smb
-    imv
-    kanshi
-    lxqt-policykit
-    mesa-dri-drivers
-    mesa-vulkan-drivers
-    network-manager-applet
-    pam_oo7
-    pavucontrol
-    pinentry-gnome3
-    playerctl
-    plymouth-system-theme
-    polkit
-    pulseaudio-utils
-    slurp
-    system-config-printer
-    thunar-archive-plugin
-    tuned-ppd
-    tuned-switcher
-    wev
-    wl-clipboard
-    wlr-randr
-    wlsunset
-    xarchiver
-    xdg-desktop-portal-gtk
-    xdg-desktop-portal-wlr
-    xorg-x11-server-Xwayland
+if [[ ! -d "${PROFILE_DIR}" ]]; then
+    echo "Unknown profile '${PROFILE}'. Available profiles:" >&2
+    find "${REPO_ROOT}/profiles" -mindepth 1 -maxdepth 1 -type d -printf '  %f\n' >&2
+    exit 1
+fi
 
-    # Login manager (instead of sddm)
-    greetd
-    tuigreet
+# Install every non-comment line in a package list as one dnf5 transaction.
+install_packages_from() {
+    local file="$1"
+    local packages=()
+    local line
 
-    # Japanese input
-    # fcitx5-autostart is intentionally not used: its /etc/profile.d script
-    # exports GTK_IM_MODULE, which is discouraged on Wayland. We ship our own
-    # XDG autostart entry in system_files/etc/xdg/autostart/ instead.
-    fcitx5
-    fcitx5-skk
-    fcitx5-configtool
-    fcitx5-gtk
-    fcitx5-qt
-    google-noto-sans-cjk-fonts
-)
+    if [[ ! -f "${file}" ]]; then
+        echo "Package list not found: ${file}" >&2
+        exit 1
+    fi
 
-dnf5 install -y "${sway_packages[@]}"
+    while IFS= read -r line || [[ -n "${line}" ]]; do
+        # Strip comments and surrounding whitespace.
+        line="${line%%#*}"
+        line="${line#"${line%%[![:space:]]*}"}"
+        line="${line%"${line##*[![:space:]]}"}"
+        [[ -z "${line}" ]] && continue
+        packages+=("${line}")
+    done < "${file}"
 
-# Copy the contents of system_files/ of the git repo to /. This runs after the
-# package installation so our files win over package defaults, e.g.
-# /etc/greetd/config.toml (owned by greetd as %config(noreplace)).
-cp -avf "/ctx/system_files"/. /
+    if (( ${#packages[@]} > 0 )); then
+        dnf5 install -y "${packages[@]}"
+    fi
+}
 
-# Boot into the graphical session; greetd starts the Sway session.
+echo "Building profile: ${PROFILE}"
+
+install_packages_from "${COMMON_PACKAGES}"
+install_packages_from "${PROFILE_DIR}/packages.txt"
+
+# Copy common files first, then the profile overlay so profile-specific files
+# win over both package defaults and the common system_files tree.
+cp -avf "${REPO_ROOT}/system_files"/. /
+if [[ -d "${PROFILE_DIR}/system_files" ]]; then
+    cp -avf "${PROFILE_DIR}/system_files"/. /
+fi
+
+# Boot into the graphical session; the profile's greetd configuration decides
+# which session command is launched.
 systemctl enable greetd.service
 systemctl set-default graphical.target
-
-# Use a COPR Example:
-#
-# dnf5 -y copr enable ublue-os/staging
-# dnf5 -y install package
-# Disable COPRs so they don't end up enabled on the final image:
-# dnf5 -y copr disable ublue-os/staging
-
-#### Example for enabling a System Unit File
-# systemctl enable podman.socket

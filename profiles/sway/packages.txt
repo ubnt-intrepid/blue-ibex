@@ -1,0 +1,25 @@
+# Sway profile packages.
+# One package per line. Blank lines and # comments are ignored.
+
+# Sway session and Fedora's recommended configuration
+sway
+sway-config-fedora
+sway-systemd
+swaybg
+swayidle
+swaylock
+
+# Sway desktop components
+waybar
+foot
+rofi
+dunst
+grim
+kanshi
+slurp
+wev
+wlr-randr
+wlsunset
+
+# Portal backend for wlroots-based compositors
+xdg-desktop-portal-wlr

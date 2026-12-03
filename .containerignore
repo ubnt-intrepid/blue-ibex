@@ -1,0 +1,9 @@
+# Keep the build context small. These paths are not used by the Containerfile.
+.git
+.github
+_build_*
+_build-*/**
+*_chunkah_*
+*_rpm-ostree_*
+output
+cosign.key
