@@ -72,11 +72,12 @@ The workflow is `.github/workflows/build.yml`.
 |---|---|
 | Push to `main` | Build and push the moving tags (`:sway`, `:latest`) |
 | `workflow_dispatch` | Same as above, plus immutable `:sway-YYYYMMDD` and `:sway-<sha>` tags (pushes only from the default branch) |
-| Pull request | Disabled while the repository is private (see the comments in the workflow) |
-| Schedule | Disabled while the repository is private; enable it after making the repository public |
+| Pull request | Build only; nothing is pushed |
+| Schedule | Currently disabled (the cron entry is commented out in the workflow) |
 
-The workflow uses the repository's `GITHUB_TOKEN` to push to GHCR, so no extra
-secret is needed while signing is disabled.
+The workflow uses the repository's `GITHUB_TOKEN` to push and the
+`SIGNING_SECRET` repository secret to sign. See
+[Container image signing](#container-image-signing) for the one-time setup.
 
 To add another profile, create its directory and add it to the matrix:
 
@@ -91,21 +92,19 @@ strategy:
 The default profile (`DEFAULT_PROFILE` in the workflow) is the one that also gets
 the `:latest` alias.
 
-### Private-repository validation
+### Container registry
 
-Private GHCR packages consume GitHub Packages storage, and Actions minutes are
-limited on private repositories. The workflow therefore only pushes moving tags
-on normal pushes, and creates immutable tags only for manual runs.
+Builds publish to `ghcr.io/ubnt-intrepid/blue-ibex`. Repository visibility and
+package visibility are independent on GitHub, so the GHCR package must be made
+public separately; otherwise hosts need to authenticate before pulling.
 
-Before switching a host to a private image, authenticate to GHCR with a PAT that
-has `read:packages`:
+1. Open the package page (profile menu → **Packages** → `blue-ibex`).
+2. **Package settings** → **Danger Zone** → **Change visibility** → **Public**.
+3. Under **Manage access**, keep the repository connected so workflow pushes
+   continue to update the package.
 
-```bash
-echo "<PAT>" | sudo podman login ghcr.io -u ubnt-intrepid --password-stdin
-```
-
-After validation, make the repository (and the GHCR package) public and
-re-enable PR/scheduled builds in the workflow.
+Once the package is public, `bootc switch` and `rpm-ostree rebase` work without
+logging in to the registry.
 
 ## Building locally (optional)
 
@@ -185,11 +184,12 @@ sudo bootc switch ghcr.io/ubnt-intrepid/blue-ibex:sway
 sudo systemctl reboot
 ```
 
-Use `:latest` if you want the current default profile. For a private package,
-log in first as shown above.
+Use `:latest` if you want the current default profile. The package is public, so
+no registry login is required.
 
-Unsigned images are accepted by default. If you later sign the image with
-`cosign`, add `--enforce-container-sigpolicy`.
+Images from the default branch are signed with `cosign`. Unsigned images are
+still accepted by default; host-side signature enforcement is optional (see
+[Container image signing](#container-image-signing)).
 
 On older systems without `bootc switch`, the equivalent is:
 
@@ -259,20 +259,80 @@ sudo systemctl reboot
 Then rebuild via GitHub Actions (or locally) and redeploy with the commands
 above.
 
-## Optional: signing
+## Container image signing
 
-The workflow currently builds unsigned images. To enable key-based signing:
+Images pushed from the default branch are signed with
+[cosign](https://docs.sigstore.dev/cosign/) using a repository key. Pull-request
+builds are never signed or pushed.
 
-1. Generate a key pair (`.gitignore` already excludes `cosign.key`):
+### One-time setup
+
+1. Install the cosign CLI.
+
+2. Generate a **passwordless** key pair in the repository root:
 
    ```bash
    COSIGN_PASSWORD="" cosign generate-key-pair
    ```
 
-2. Add the private key as the `SIGNING_SECRET` repository secret and commit
-   `cosign.pub`.
-3. Add a cosign step to the workflow, signing the pushed image digest.
-4. Configure the host to verify the key if you want to enforce signatures.
+   This creates `cosign.key` (private, already ignored by git) and `cosign.pub`
+   (public, must be committed). The workflow sets an empty `COSIGN_PASSWORD`,
+   so a password-protected key will not work.
+
+3. Store the private key as the `SIGNING_SECRET` Actions secret:
+
+   ```bash
+   gh secret set SIGNING_SECRET < cosign.key
+   ```
+
+   Alternatively, paste the contents of `cosign.key` under **Settings → Secrets
+   and variables → Actions → New repository secret**.
+
+4. Commit the public key:
+
+   ```bash
+   git add cosign.pub
+   git commit -m "Add cosign public key"
+   git push
+   ```
+
+Never commit `cosign.key`. Leaking it allows anyone to sign images that hosts
+trusting `cosign.pub` will accept.
+
+The workflow installs cosign with the
+[`sigstore/cosign-installer`](https://github.com/sigstore/cosign-installer)
+action (pinned through `actions.lock`), signs the pushed image digest with
+`SIGNING_SECRET`, then verifies it against `cosign.pub` when that file is
+present. If `cosign.pub` is missing, the build still succeeds but emits a
+warning; add the public key to enable the CI verification step.
+
+### Verifying an image
+
+```bash
+cosign verify --key cosign.pub \
+  ghcr.io/ubnt-intrepid/blue-ibex:sway
+```
+
+Signatures are stored next to the image in GHCR, so no extra registry or
+transparency-log account is required.
+
+### Enforcing signatures on a host (optional)
+
+Enforcement is a host-side choice; the image itself does not install a
+signature policy. Configure `/etc/containers/policy.json` and
+`/etc/containers/registries.d/` so containers/image trusts `cosign.pub` (for
+example under `/etc/pki/containers/blue-ibex.pub`) and discovers sigstore
+attachments, then switch with:
+
+```bash
+sudo bootc switch --enforce-container-sigpolicy \
+  ghcr.io/ubnt-intrepid/blue-ibex:sway
+```
+
+After booting a signed image, `bootc upgrade` also honors the host's
+`/etc/containers/policy.json`. See the bootc and containers-image documentation
+for a policy that matches your host; a strict default can block pulls of
+unrelated images.
 
 ## Notes and limitations
 
@@ -284,9 +344,17 @@ The workflow currently builds unsigned images. To enable key-based signing:
 - The image tracks `ghcr.io/ublue-os/base-main:latest`, so a rebuild picks up
   whatever Fedora/ublue version is current; pin a tag or digest in the
   `Containerfile` if you want reproducible builds.
-- While the repository is private, review Actions minutes and GHCR storage before
-  enabling scheduled or PR builds.
+- Make the GHCR package public as well as the repository (see
+  [Container registry](#container-registry)); repository visibility alone does
+  not allow anonymous pulls.
 - `:latest` is kept as an alias for the default profile (`sway`) so existing
   hosts continue to receive the default profile.
 - Cache mounts for `/var/cache` and `/var/log` speed up repeat local builds but
   do not leak into the final image.
+- Actions are limited to GitHub-owned actions plus `sigstore/cosign-installer`.
+  Add another allowlist entry if you introduce a different third-party action,
+  and run `gh actions-lock` after changing action versions.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).

@@ -5,14 +5,14 @@ on:
   push:
     branches:
       - main
-
-  # Private validation: keep PR and scheduled builds disabled to limit Actions
-  # minutes and GHCR storage. Re-enable after the repository is made public.
-  # pull_request:
-  #   branches:
-  #     - main
+  pull_request:
+    branches:
+      - main
   # schedule:
-  #   - cron: "05 10 * * 1"  # Every Monday at 10:05 UTC
+  #  - cron: "05 10 * * 1"  # Every Monday at 10:05 UTC
+
+# Pull requests build without pushing. Pushes publish only from the default
+# branch. Re-enable the commented schedule above to rebuild weekly.
 
 env:
   IMAGE_REGISTRY: ghcr.io
@@ -28,6 +28,7 @@ jobs:
   build:
     name: Build ${{ matrix.profile }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     permissions:
       contents: read
       packages: write
@@ -72,8 +73,8 @@ jobs:
             tags+=("latest")
           fi
 
-          # Immutable tags are only created on manual runs to limit storage
-          # usage while the package is private.
+          # Immutable tags are opt-in via workflow_dispatch to avoid creating a
+          # new date/sha tag on every push.
           if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
             tags+=("${PROFILE}-$(date -u +%Y%m%d)" "${PROFILE}-${GITHUB_SHA::12}")
           fi
@@ -110,21 +111,68 @@ jobs:
             .
 
       - name: Push image
+        id: push
         if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         env:
           IMAGE: ${{ steps.tags.outputs.image }}
           TAGS: ${{ steps.tags.outputs.tags }}
         run: |
           set -euo pipefail
+
           for tag in ${TAGS}; do
-            sudo podman push "${IMAGE}:${tag}"
+            sudo podman push --digestfile /tmp/image-digest "${IMAGE}:${tag}"
           done
+
+          digest="$(sudo cat /tmp/image-digest)"
+          printf 'digest=%s\n' "${digest}" >> "${GITHUB_OUTPUT}"
+
+      # Key-based signing. See "Container image signing" in README.md for setup.
+      - name: Install cosign
+        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        uses: sigstore/cosign-installer@v4.1.4
+        with:
+          cosign-release: 'v3.1.6'
+
+      - name: Sign image
+        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
+          COSIGN_PASSWORD: ""
+          IMAGE: ${{ steps.tags.outputs.image }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "${COSIGN_PRIVATE_KEY}" ]]; then
+            echo "::error::SIGNING_SECRET is not set; cannot sign ${IMAGE}@${DIGEST}."
+            exit 1
+          fi
+
+          echo "${GHCR_TOKEN}" | cosign login ghcr.io \
+            --username "${GITHUB_ACTOR}" \
+            --password-stdin
+
+          # Keep the legacy bundle format so bootc / rpm-ostree can consume the
+          # signature (containers/container-libs#388, coreos/rpm-ostree#5509).
+          cosign sign --yes \
+            --new-bundle-format=false \
+            --use-signing-config=false \
+            --key env://COSIGN_PRIVATE_KEY \
+            "${IMAGE}@${DIGEST}"
+
+          if [[ -f cosign.pub ]]; then
+            cosign verify --key cosign.pub "${IMAGE}@${DIGEST}"
+          else
+            echo "::warning::cosign.pub is not present; skipping signature verification."
+          fi
 
       - name: Write summary
         env:
           PROFILE: ${{ matrix.profile }}
           IMAGE: ${{ steps.tags.outputs.image }}
           TAGS: ${{ steps.tags.outputs.tags }}
+          DIGEST: ${{ steps.push.outputs.digest }}
         run: |
           {
             echo "## Built ${IMAGE_NAME}:${PROFILE}"
@@ -132,4 +180,8 @@ jobs:
             echo "Image: \`${IMAGE}\`"
             echo ""
             echo "Tags: \`${TAGS}\`"
+            if [[ -n "${DIGEST}" ]]; then
+              echo ""
+              echo "Digest: \`${DIGEST}\`"
+            fi
           } >> "${GITHUB_STEP_SUMMARY}"
