@@ -55,6 +55,50 @@ if [[ -d "${PROFILE_DIR}/system_files" ]]; then
     cp -avf "${PROFILE_DIR}/system_files"/. /
 fi
 
+# GRUB/BLS builds the boot menu title from PRETTY_NAME in os-release. The base
+# image ships Fedora's generic branding (for example, "Fedora Linux 45...
+# (Forty Five)"), so replace it with the image and profile name. Keep
+# ID=fedora: changing it affects dnf and GRUB's EFI directory.
+rebrand_os_release() {
+    local image_name="blue-ibex"
+    local profile_display="${PROFILE^}"
+    local os_version
+
+    os_version="$(. /usr/lib/os-release && printf '%s' "${OSTREE_VERSION:-${VERSION_ID:-}}")"
+    if [[ -z "${os_version}" ]]; then
+        echo "Could not determine OS version from /usr/lib/os-release" >&2
+        exit 1
+    fi
+
+    sed -i \
+        -e "s|^NAME=.*|NAME=\"${image_name}\"|" \
+        -e "s|^VERSION=.*|VERSION=\"${os_version} (${profile_display})\"|" \
+        -e "s|^PRETTY_NAME=.*|PRETTY_NAME=\"${image_name} ${os_version} (${profile_display})\"|" \
+        -e "s|^VARIANT=.*|VARIANT=\"${profile_display}\"|" \
+        -e "s|^VARIANT_ID=.*|VARIANT_ID=\"${PROFILE}\"|" \
+        -e "s|^IMAGE_ID=.*|IMAGE_ID=\"${image_name}\"|" \
+        -e "s|^IMAGE_VERSION=.*|IMAGE_VERSION=\"${os_version}\"|" \
+        /usr/lib/os-release
+
+    # Some of these keys do not exist in Fedora's generic os-release.
+    grep -q '^VARIANT=' /usr/lib/os-release || \
+        printf 'VARIANT="%s"\n' "${profile_display}" >> /usr/lib/os-release
+    grep -q '^VARIANT_ID=' /usr/lib/os-release || \
+        printf 'VARIANT_ID="%s"\n' "${PROFILE}" >> /usr/lib/os-release
+    grep -q '^IMAGE_ID=' /usr/lib/os-release || \
+        printf 'IMAGE_ID="%s"\n' "${image_name}" >> /usr/lib/os-release
+    grep -q '^IMAGE_VERSION=' /usr/lib/os-release || \
+        printf 'IMAGE_VERSION="%s"\n' "${os_version}" >> /usr/lib/os-release
+
+    # /etc/system-release is a symlink to this file. Keep the legacy release
+    # file in sync so tools that still read it do not report Fedora's codename.
+    printf '%s release %s (%s)\n' \
+        "${image_name}" "${os_version%%.*}" "${profile_display}" \
+        > /usr/lib/fedora-release
+}
+
+rebrand_os_release
+
 # Boot into the graphical session; the profile's greetd configuration decides
 # which session command is launched.
 systemctl enable greetd.service

@@ -17,6 +17,7 @@ ready for additional window managers.
 | Area | Change |
 |---|---|
 | Desktop | Sway profile, built on Fedora's `sway-config-fedora` defaults (Waybar, foot, rofi, dunst) |
+| OS identity | `/usr/lib/os-release` rebranded so GRUB/BLS shows `blue-ibex <version> (<profile>)` instead of Fedora's release name |
 | Login manager | `greetd` + `tuigreet` on VT 1 (instead of SDDM) |
 | Japanese input | `fcitx5` + `fcitx5-skk`, autostarted; new users get SKK as the default input method |
 | Fonts | Noto Sans CJK (`google-noto-sans-cjk-fonts`) |
