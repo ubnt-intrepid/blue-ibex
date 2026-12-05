@@ -2,6 +2,7 @@ FROM scratch AS ctx
 COPY build_files /build_files
 COPY profiles /profiles
 COPY system_files /system_files
+COPY artifacts /artifacts
 
 FROM ghcr.io/ublue-os/base-main:latest
 

@@ -17,6 +17,7 @@ ready for additional window managers.
 | Area | Change |
 |---|---|
 | Desktop | Sway profile, built on Fedora's `sway-config-fedora` defaults (Waybar, foot, rofi, dunst) |
+| Terminal | `ghostty`, built from source in GitHub Actions because it is not in the Fedora repositories (`foot` stays installed) |
 | OS identity | `/usr/lib/os-release` rebranded so GRUB/BLS shows `blue-ibex <version> (<profile>)` instead of Fedora's release name |
 | Login manager | `greetd` + `tuigreet` on VT 1 (instead of SDDM) |
 | Japanese input | `fcitx5` + `fcitx5-skk`, autostarted; new users get SKK as the default input method |
@@ -37,8 +38,13 @@ build_files/
 profiles/
   sway/
     packages.txt            # Sway-only packages
+    packages-source.txt     # packages built from source (see packaging/)
     system_files/           # /etc/greetd, /etc/sway, ...
 system_files/               # files shared by all profiles
+packaging/
+  ghostty/
+    build.sh                # builds ghostty in a Fedora container
+artifacts/                  # archives produced by packaging/<name>/build.sh
 ```
 
 Images are published with one tag set per profile:
@@ -75,6 +81,12 @@ The workflow is `.github/workflows/build.yml`.
 | Pull request | Build only; nothing is pushed |
 | Schedule | Currently disabled (the cron entry is commented out in the workflow) |
 
+The `ghostty` job runs before the image build: it compiles ghostty from source
+inside a Fedora container (see `packaging/ghostty/`) and passes the result to
+the `build` job as a workflow artifact, so pull request builds include ghostty
+too while nothing extra is published. `build_files/build.sh` then installs the
+archive into the image.
+
 The workflow uses the repository's `GITHUB_TOKEN` to push and the
 `SIGNING_SECRET` repository secret to sign. See
 [Container image signing](#container-image-signing) for the one-time setup.
@@ -109,7 +121,22 @@ logging in to the registry.
 ## Building locally (optional)
 
 GitHub Actions is the canonical build path. A local build is still useful for
-quick iteration and debugging:
+quick iteration and debugging.
+
+Build the ghostty archive first (only needed once per ghostty version; the
+build takes roughly 15 minutes). On SELinux-enforcing hosts, such as Fedora
+Atomic, the `--security-opt` flag is required for the bind mounts:
+
+```bash
+mkdir -p artifacts/ghostty
+podman run --rm --security-opt label=disable \
+  --volume "$PWD/packaging/ghostty:/recipe:ro" \
+  --volume "$PWD/artifacts/ghostty:/out" \
+  registry.fedoraproject.org/fedora:45 \
+  bash /recipe/build.sh
+```
+
+Then build the image:
 
 ```bash
 podman build --pull=always \
@@ -127,6 +154,7 @@ podman run --rm -it localhost/blue-ibex:sway bash
 
 # inside the container:
 rpm -q sway greetd tuigreet fcitx5 fcitx5-skk
+ghostty --version
 cat /etc/greetd/config.toml
 cat /etc/vconsole.conf
 ls -l /usr/local/share/kbd/keymaps/
@@ -170,6 +198,28 @@ If rootless podman cannot create the build storage, run the same command with
   ```bash
   install -Dm644 /etc/skel/.config/fcitx5/profile ~/.config/fcitx5/profile
   ```
+
+## Ghostty
+
+The terminal is [Ghostty](https://ghostty.org/), built from source by the
+workflow because the Fedora repositories do not package it (a third-party
+package repository such as a COPR is deliberately avoided).
+
+- `packaging/ghostty/build.sh` builds it inside a `fedora:45` container by
+  following [the upstream build documentation](https://ghostty.org/docs/install/build):
+  it verifies the signed ghostty and Zig source archives with minisign, then
+  runs `zig build --prefix /usr -Doptimize=ReleaseFast -Dcpu=baseline`.
+  `-Dcpu=baseline` keeps the binary free of CPU instructions the build runner
+  may have that your machine does not.
+- The versions are pinned at the top of that script (ghostty 1.4.0 with Zig
+  0.17.0) and must be bumped together.
+- `build_files/build.sh` extracts the resulting archive over `/`; rpm does not
+  track it, so every image build replaces it wholesale.
+- The libraries ghostty needs at runtime are listed in
+  `profiles/sway/packages.txt`; the base image already ships all of them except
+  `gtk4-layer-shell`.
+- Fedora's sway configuration still binds `$mod+Return` to `foot`. Ghostty
+  starts from the launcher or a binding in your own `~/.config/sway/config`.
 
 ## Deploying to a host
 
@@ -254,7 +304,15 @@ sudo systemctl reboot
   4. Build locally with `--build-arg PROFILE=<name>` before pushing.
 - **Enable a service**: add `systemctl enable <unit>` to
   `build_files/build.sh`.
-- **Rebase onto a new base**: change the `FROM` line in the `Containerfile`.
+- **Update ghostty**: edit the versions at the top of
+  `packaging/ghostty/build.sh`. Ghostty and Zig move together; the required
+  Zig version is the `minimum_zig_version` in ghostty's `build.zig.zon`.
+- **Add a source-built package**: create `packaging/<name>/build.sh` (ghostty's
+  is the template), add a job that builds it into `artifacts/<name>/`, and list
+  the name in the profile's `packages-source.txt`.
+- **Rebase onto a new base**: change the `FROM` line in the `Containerfile`,
+  and the Fedora version of the ghostty build container in
+  `.github/workflows/build.yml`.
 
 Then rebuild via GitHub Actions (or locally) and redeploy with the commands
 above.
@@ -338,6 +396,13 @@ unrelated images.
 
 - GitHub Actions is the canonical builder; local builds are kept for development
   and emergency fallback.
+- Ghostty is installed from an archive built in CI, not from an RPM: `rpm -q
+  ghostty` shows nothing and `dnf` will not upgrade it. Every image build
+  replaces the files. Its runtime libraries are listed in
+  `profiles/sway/packages.txt`.
+- The ghostty job keeps no cache between runs, so every build re-downloads the
+  Zig dependencies and recompiles ghostty. It is the slowest part of the
+  pipeline.
 - Multiple profiles currently rebuild the common package layer in each matrix
   job. If build time becomes a problem, publish a common base image and derive
   each profile from it.

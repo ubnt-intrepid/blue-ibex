@@ -23,3 +23,13 @@ wlsunset
 
 # Portal backend for wlroots-based compositors
 xdg-desktop-portal-wlr
+
+# Runtime libraries for ghostty (built from source, see packages-source.txt).
+# The base image already ships most of these; the list keeps ghostty's
+# runtime requirements explicit.
+gtk4
+libadwaita
+gtk4-layer-shell
+libX11
+libglvnd-egl
+libwayland-client

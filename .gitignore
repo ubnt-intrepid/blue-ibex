@@ -1,6 +1,9 @@
 cosign.key
 _build_*
 output
+# Archives built from source (packaging/<name>/build.sh)
+artifacts/*
+!artifacts/README.md
 _build-*/**
 *_chunkah_*
 *_rpm-ostree_*

@@ -43,10 +43,46 @@ install_packages_from() {
     fi
 }
 
+# Extract every archive named in a source package list over /. The archives
+# are built by packaging/<name>/build.sh and staged under artifacts/<name>/ by
+# the workflow, with paths relative to /.
+install_archives_from() {
+    local file="$1"
+    local name
+    local archives
+
+    # Not every profile has packages built from source.
+    if [[ ! -f "${file}" ]]; then
+        return 0
+    fi
+
+    while IFS= read -r name || [[ -n "${name}" ]]; do
+        # Strip comments and surrounding whitespace.
+        name="${name%%#*}"
+        name="${name#"${name%%[![:space:]]*}"}"
+        name="${name%"${name##*[![:space:]]}"}"
+        [[ -z "${name}" ]] && continue
+
+        # The glob must stay unquoted for it to expand; the -f check below
+        # catches a non-matching pattern, which then stays literal.
+        archives=("${REPO_ROOT}/artifacts/${name}/"${name}-*.tar.gz)
+        if [[ ! -f "${archives[0]}" ]]; then
+            echo "No archive for source package '${name}' in artifacts/${name}/." >&2
+            echo "Build it by running packaging/${name}/build.sh inside a Fedora" >&2
+            echo "container (the exact command is in .github/workflows/build.yml" >&2
+            echo "and README.md), or take the archive from a workflow run." >&2
+            exit 1
+        fi
+
+        tar -xzf "${archives[0]}" -C /
+    done < "${file}"
+}
+
 echo "Building profile: ${PROFILE}"
 
 install_packages_from "${COMMON_PACKAGES}"
 install_packages_from "${PROFILE_DIR}/packages.txt"
+install_archives_from "${PROFILE_DIR}/packages-source.txt"
 
 # Copy common files first, then the profile overlay so profile-specific files
 # win over both package defaults and the common system_files tree.

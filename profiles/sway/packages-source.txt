@@ -1,0 +1,5 @@
+# Packages built from source instead of installed from a repository.
+# One name per line. Blank lines and # comments are ignored. Each name refers
+# to packaging/<name>/ (build recipe) and artifacts/<name>/ (built archive).
+
+ghostty
