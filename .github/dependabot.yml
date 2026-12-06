@@ -1,0 +1,13 @@
+# Keep GitHub Actions versions (and their actions.lock entries) current.
+# Dependabot regenerates the matching lockfile entry in the same pull
+# request whenever it bumps an action version.
+# https://docs.github.com/en/actions/how-tos/secure-your-work/lock-workflow-dependencies
+
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore"
