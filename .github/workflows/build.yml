@@ -19,16 +19,21 @@ env:
   IMAGE_OWNER: ${{ github.repository_owner }}
   IMAGE_NAME: blue-ibex
   DEFAULT_PROFILE: sway
+  # Pinned chunkah image used to rechunk the build before publishing.
+  CHUNKAH_IMAGE: quay.io/coreos/chunkah:v0.7.1
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Superseded PR builds can be cancelled freely, but never cancel a run
+  # from the default branch while it is pushing or signing.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
     name: Build ${{ matrix.profile }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 60
+    # Rechunking with chunkah adds a noticeable chunk of build time.
+    timeout-minutes: 90
     permissions:
       contents: read
       packages: write
@@ -117,6 +122,64 @@ jobs:
             --file Containerfile \
             .
 
+      # Rechunk the built image with chunkah before anything is pushed.
+      # The final filesystem is re-split into content-based layers grouped
+      # by package, so:
+      # - bytes of packages removed by packages-remove.txt stop shipping
+      #   (with plain layering they stay buried in the base blobs);
+      # - unchanged packages land in identical layers and updates only
+      #   fetch what actually changed;
+      # - the OSTree data under /sysroot is pruned, so the published image
+      #   is a "plain" bootc image (bootc >= 1.1 required to deploy;
+      #   rpm-ostree rebase cannot consume it).
+      # Local podman builds skip this step and stay OSTree-based.
+      # See "Building with GitHub Actions" in README.md.
+      - name: Rechunk image with chunkah
+        env:
+          IMAGE: ${{ steps.tags.outputs.image }}
+          TAGS: ${{ steps.tags.outputs.tags }}
+        run: |
+          set -euo pipefail
+
+          first_tag="${TAGS%% *}"
+          src="${IMAGE}:${first_tag}"
+          # Prefer /mnt: it has more free space than the root disk.
+          workdir="$(mktemp -d /mnt/chunkah.XXXXXX 2>/dev/null || mktemp -d)"
+
+          # Preserve the image config/labels (including containers.bootc)
+          # minus the OSTree commit metadata a plain image must not claim.
+          sudo podman inspect "${src}" > "${workdir}/config.json"
+
+          sudo podman run --rm \
+            --mount=type=image,src="${src}",destination=/chunkah \
+            --volume "${workdir}:${workdir}:Z" \
+            "${CHUNKAH_IMAGE}" \
+            build \
+              --compressed \
+              --config "${workdir}/config.json" \
+              --prune /sysroot/ \
+              --max-layers 128 \
+              --label ostree.commit- \
+              --label ostree.final-diffid- \
+              --output "oci:${workdir}/out"
+
+          # Drop the original build before importing the result; the runner
+          # does not have disk for both images at once.
+          names=()
+          for tag in ${TAGS}; do
+            names+=("${IMAGE}:${tag}")
+          done
+          sudo podman rmi "${names[@]}"
+
+          sudo skopeo copy "oci:${workdir}/out" "containers-storage:${IMAGE}:rechunked"
+          for tag in ${TAGS}; do
+            sudo podman tag "${IMAGE}:rechunked" "${IMAGE}:${tag}"
+          done
+          sudo podman rmi "${IMAGE}:rechunked"
+
+          rm -rf "${workdir}"
+          df -h /
+
       - name: Push image
         id: push
         if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
@@ -160,8 +223,9 @@ jobs:
             --username "${GITHUB_ACTOR}" \
             --password-stdin
 
-          # Keep the legacy bundle format so bootc / rpm-ostree can consume the
-          # signature (containers/container-libs#388, coreos/rpm-ostree#5509).
+          # Keep the legacy bundle format so containers/image clients
+          # (bootc hosts, rpm-ostree) can consume the signature
+          # (containers/container-libs#388, coreos/rpm-ostree#5509).
           cosign sign --yes \
             --new-bundle-format=false \
             --use-signing-config=false \
