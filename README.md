@@ -24,6 +24,7 @@ ready for additional window managers.
 | Keyboard (console) | Japanese `jp106` keymap with Caps Lock remapped to Control (`jp106-nocaps`) |
 | Keyboard (X11 / Wayland) | `jp` layout, `jp106` model, `ctrl:nocaps` |
 | Security keys | `pam-u2f`, `pamu2fcfg`, `yubikey-manager` installed for U2F/FIDO2 login |
+| Base trimming | Unused base-image packages removed: ujust integration, Firefox RPMs, the ibus stack (fcitx5-skk is the only IME), and VM guest agents (bare-metal only) — see `build_files/packages-remove.txt` |
 
 ## Profiles and tags
 
