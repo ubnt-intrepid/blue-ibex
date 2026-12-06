@@ -50,6 +50,12 @@ plymouth-system-theme
 tuned-ppd
 tuned-switcher
 
+# Interactive shell tools.
+# fzf ships in the base image as a weak dependency of `just`. Pinning it
+# here marks it as a user tool so it survives the packages-remove.txt
+# transaction that drops `just` (and, in this image, ujust with it).
+fzf
+
 # gvfs backends used by portals and applications
 gvfs
 

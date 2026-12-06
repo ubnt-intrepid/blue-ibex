@@ -1,0 +1,63 @@
+# Packages removed from the base image (ublue-os base-main) after install.
+# One package per line. Blank lines and # comments are ignored.
+#
+# The base image ships these for Universal Blue's default audience. This
+# image does not use them: removal keeps the image lean and stops daemons
+# that would otherwise run on every boot.
+#
+# Entries are checked against the rpmdb at build time; a name the base
+# image no longer ships is skipped instead of failing the build.
+
+# ujust integration. Nothing in this repo uses just/ujust.
+just
+ublue-os-just
+# Recommended only by ublue-os-just; nothing else needs it.
+powerstat
+
+# Browser RPMs. Browsers come from Flatpak instead (Brave, Chrome).
+firefox
+firefox-langpacks
+mozilla-filesystem
+
+# ibus input stack. fcitx5-skk is the only input method in this image.
+ibus
+ibus-anthy
+ibus-anthy-python
+ibus-chewing
+ibus-gtk3
+ibus-gtk4
+ibus-hangul
+ibus-libpinyin
+ibus-m17n
+ibus-panel
+ibus-setup
+ibus-typing-booster
+ibus-libs
+python3-ibus
+kasumi-common
+kasumi-unicode
+# Orphaned by the removals above: the engine libraries, ibus-panel's
+# setxkbmap, and python3-rapidfuzz (dep of ibus-typing-booster).
+anthy-unicode
+libchewing
+libhangul
+libpinyin
+libpinyin-data
+m17n-db
+m17n-lib
+python3-rapidfuzz
+setxkbmap
+
+# Guest agents. This image runs on bare metal; none of the hypervisors
+# apply (VMware, VirtualBox, Hyper-V, QEMU, SPICE).
+open-vm-tools
+open-vm-tools-desktop
+qemu-guest-agent
+virtualbox-guest-additions
+hyperv-daemons
+hyperv-daemons-license
+hypervfcopyd
+hypervkvpd
+hypervvssd
+spice-vdagent
+spice-webdavd
