@@ -25,6 +25,7 @@ ready for additional window managers.
 | Keyboard (X11 / Wayland) | `jp` layout, `jp106` model, `ctrl:nocaps` |
 | Security keys | `pam-u2f`, `pamu2fcfg`, `yubikey-manager` installed for U2F/FIDO2 login |
 | User tools | `zsh` + `chezmoi` (with `git`) for dotfiles, `ripgrep`, `podman-compose`, plus minimal GUI helpers (`nautilus`, `nm-connection-editor`, `zathura`) |
+| Signature enforcement | cosign public key, sigstore attachment discovery, and a scoped containers/image policy shipped in the image; `bootc upgrade` rejects unsigned images after the first deployment |
 | Base trimming | Unused base-image packages removed: ujust integration, Firefox RPMs, the ibus stack (fcitx5-skk is the only IME), and VM guest agents (bare-metal only) — see `build_files/packages-remove.txt` |
 
 ## Profiles and tags
@@ -242,9 +243,11 @@ sudo systemctl reboot
 Use `:latest` if you want the current default profile. The package is public, so
 no registry login is required.
 
-Images from the default branch are signed with `cosign`. Unsigned images are
-still accepted by default; host-side signature enforcement is optional (see
-[Container image signing](#container-image-signing)).
+Images from the default branch are signed with `cosign`, and the image
+itself ships the verification key and a scoped policy (see
+[Container image signing](#container-image-signing)). From the second
+deployment onwards, `bootc upgrade` rejects unsigned images; only the
+initial `bootc switch` happens before the policy exists on the host.
 
 The published image is rechunked to a **plain** bootc image, so the host needs
 `bootc` 1.1 or later (every Fedora Atomic release since F41). `rpm-ostree
@@ -368,9 +371,13 @@ trusting `cosign.pub` will accept.
 The workflow installs cosign with the
 [`sigstore/cosign-installer`](https://github.com/sigstore/cosign-installer)
 action (pinned through `actions.lock`), signs the pushed image digest with
-`SIGNING_SECRET`, then verifies it against `cosign.pub` when that file is
-present. If `cosign.pub` is missing, the build still succeeds but emits a
-warning; add the public key to enable the CI verification step.
+`SIGNING_SECRET`, then verifies it against `cosign.pub`.
+
+`cosign.pub` is required at build time: the Containerfile copies it into
+the build context and `build.sh` installs it into the image, where the
+shipped signature enforcement policy (below) depends on it. A build without
+`cosign.pub` fails instead of producing an image that would reject its own
+updates.
 
 ### Verifying an image
 
@@ -382,23 +389,37 @@ cosign verify --key cosign.pub \
 Signatures are stored next to the image in GHCR, so no extra registry or
 transparency-log account is required.
 
-### Enforcing signatures on a host (optional)
+### Signature enforcement on deployed hosts
 
-Enforcement is a host-side choice; the image itself does not install a
-signature policy. Configure `/etc/containers/policy.json` and
-`/etc/containers/registries.d/` so containers/image trusts `cosign.pub` (for
-example under `/etc/pki/containers/blue-ibex.pub`) and discovers sigstore
-attachments, then switch with:
+The image ships everything a deployed host needs to verify its own updates:
 
-```bash
-sudo bootc switch --enforce-container-sigpolicy \
-  ghcr.io/ubnt-intrepid/blue-ibex:sway
-```
+- `/etc/pki/containers/blue-ibex.pub` — the cosign public key, installed
+  from the repository's `cosign.pub` at build time
+- `/etc/containers/registries.d/blue-ibex.yaml` — enables sigstore
+  attachment discovery for this repository, so containers/image can find
+  the signatures stored next to the image in GHCR
+- `/etc/containers/policy.json` — requires images from
+  `ghcr.io/ubnt-intrepid/blue-ibex` to be signed with that key
+  (`sigstoreSigned` + `matchRepository`); everything else keeps the stock
+  permissive default, so unrelated podman/skopeo usage on the host is
+  unaffected
 
-After booting a signed image, `bootc upgrade` also honors the host's
-`/etc/containers/policy.json`. See the bootc and containers-image documentation
-for a policy that matches your host; a strict default can block pulls of
-unrelated images.
+Behaviour on a deployed host:
+
+- `bootc upgrade` verifies signatures **before** transferring layers, so
+  unsigned or wrongly-signed images are rejected without downloading them.
+  This policy replaces any policy the base image shipped; host-side edits
+  to `/etc/containers/` are preserved by the OSTree `/etc` merge.
+- The **first** `bootc switch` is still trust-on-first-use — the old host
+  has neither the key nor the policy. Verify the digest manually if you
+  want (see [Verifying an image](#verifying-an-image)).
+- If signing breaks (lost `SIGNING_SECRET`), upgrades are rejected until it
+  is restored; `bootc rollback` still works.
+- Key rotation: commit the new `cosign.pub` and update `SIGNING_SECRET` in
+  one change. Hosts still running the old image verify with the old key
+  and would reject the first new-key build; to avoid that deadlock, ship a
+  policy listing both keys (`keyPaths` array, the pattern uBlue uses for
+  its backup key) for one transition release before removing the old key.
 
 ## Notes and limitations
 

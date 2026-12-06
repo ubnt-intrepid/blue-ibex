@@ -118,6 +118,17 @@ if [[ -d "${PROFILE_DIR}/system_files" ]]; then
     cp -avf "${PROFILE_DIR}/system_files"/. /
 fi
 
+# Ship the cosign public key next to the signature enforcement policy in
+# system_files/etc/containers/policy.json. The Containerfile guarantees the
+# key is part of the build context; without it the image would carry a
+# policy that rejects every future upgrade, so fail loudly, not silently.
+if [[ ! -f "${REPO_ROOT}/cosign.pub" ]]; then
+    echo "cosign.pub is missing from the build context; refusing to build" \
+         "an image whose policy requires signature verification." >&2
+    exit 1
+fi
+install -Dm644 "${REPO_ROOT}/cosign.pub" /etc/pki/containers/blue-ibex.pub
+
 # GRUB/BLS builds the boot menu title from PRETTY_NAME in os-release. The base
 # image ships Fedora's generic branding (for example, "Fedora Linux 45...
 # (Forty Five)"), so replace it with the image and profile name. Keep

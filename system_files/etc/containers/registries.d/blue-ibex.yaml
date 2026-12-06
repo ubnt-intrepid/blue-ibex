@@ -1,0 +1,6 @@
+# Discover the cosign signatures (sha256-<digest>.sig attachments) stored in
+# the same GHCR repository, so the scoped rule in policy.json can verify
+# them. Without this, containers/image sees "no signature exists".
+docker:
+  ghcr.io/ubnt-intrepid/blue-ibex:
+    use-sigstore-attachments: true
