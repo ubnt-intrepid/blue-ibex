@@ -8,11 +8,12 @@ on:
   pull_request:
     branches:
       - main
-  # schedule:
-  #  - cron: "05 10 * * 1"  # Every Monday at 10:05 UTC
+  schedule:
+    - cron: "05 10 * * 1"  # Every Monday at 10:05 UTC
 
 # Pull requests build without pushing. Pushes publish only from the default
-# branch. Re-enable the commented schedule above to rebuild weekly.
+# branch. Scheduled runs rebuild weekly so the moving tags keep tracking the
+# base image (base-main:latest) without a manual push.
 
 env:
   IMAGE_REGISTRY: ghcr.io

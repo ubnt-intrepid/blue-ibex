@@ -76,7 +76,7 @@ The workflow is `.github/workflows/build.yml`.
 | Push to `main` | Build and push the moving tags (`:sway`, `:latest`) |
 | `workflow_dispatch` | Same as above, plus immutable `:sway-YYYYMMDD` and `:sway-<sha>` tags (pushes only from the default branch) |
 | Pull request | Build and rechunk only; nothing is pushed or signed |
-| Schedule | Currently disabled (the cron entry is commented out in the workflow) |
+| Schedule | Weekly, Monday 10:05 UTC — rebuilds against the moving `base-main:latest` so hosts get Fedora updates without manual pushes |
 
 Before anything is pushed, the workflow rechunks the built image with
 [chunkah](https://github.com/coreos/chunkah). Instead of the base image's
