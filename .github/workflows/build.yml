@@ -177,7 +177,9 @@ jobs:
           done
           sudo podman rmi "${IMAGE}:rechunked"
 
-          rm -rf "${workdir}"
+          # chunkah runs as real root under sudo, so the OCI output it
+          # wrote into the runner-owned workdir is root-owned too.
+          sudo rm -rf "${workdir}"
           df -h /
 
       - name: Push image
