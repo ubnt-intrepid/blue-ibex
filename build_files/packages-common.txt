@@ -56,6 +56,22 @@ tuned-switcher
 # transaction that drops `just` (and, in this image, ujust with it).
 fzf
 
+# Login shell and dotfile management. Per-user choices (making zsh the
+# login shell with `chsh`, plugins, the dotfiles themselves) belong to the
+# user's chezmoi-managed home directory, not to this image.
+zsh
+chezmoi
+
+# git is required by the chezmoi workflow (init/apply/update) but is
+# neither in the base image nor a dependency of the chezmoi RPM.
+git
+
+# ripgrep pairs with the already-pinned fzf for interactive searching.
+ripgrep
+
+# Container tooling; podman itself ships in the base image.
+podman-compose
+
 # gvfs backends used by portals and applications
 gvfs
 
@@ -63,5 +79,12 @@ gvfs
 # These are compositor-independent GUI helpers. Remove the ones you do not use
 # to keep the common layer smaller.
 blueman
+# File manager; uses the gvfs/udisks stack already included above.
+nautilus
 network-manager-applet
+# Connection editing dialogs used by network-manager-applet.
+nm-connection-editor
 pavucontrol
+# Keyboard-driven document viewer, plus its PDF backend.
+zathura
+zathura-pdf-poppler
