@@ -10,6 +10,7 @@ set -euo pipefail
 PROFILE="${PROFILE:-sway}"
 readonly REPO_ROOT="/ctx"
 readonly COMMON_PACKAGES="${REPO_ROOT}/build_files/packages-common.txt"
+readonly REMOVE_PACKAGES="${REPO_ROOT}/build_files/packages-remove.txt"
 readonly PROFILE_DIR="${REPO_ROOT}/profiles/${PROFILE}"
 
 if [[ ! -d "${PROFILE_DIR}" ]]; then
@@ -22,7 +23,9 @@ fi
 install_packages_from() {
     local file="$1"
     local packages=()
+    local preinstalled=()
     local line
+    local pkg
 
     if [[ ! -f "${file}" ]]; then
         echo "Package list not found: ${file}" >&2
@@ -39,7 +42,62 @@ install_packages_from() {
     done < "${file}"
 
     if (( ${#packages[@]} > 0 )); then
+        # Remember which listed packages the base image already ships:
+        # installing those is a no-op that keeps their original install
+        # reason (typically "dependency" or "weak dependency").
+        for pkg in "${packages[@]}"; do
+            rpm -q --quiet "${pkg}" && preinstalled+=("${pkg}")
+        done
+
         dnf5 install -y "${packages[@]}"
+
+        # Pin the pre-existing ones as user-installed. Without this,
+        # dependency cleanup during the removal step below could sweep a
+        # recipe package that the base image happened to ship as a
+        # dependency of something we remove (e.g. fzf, a weak dependency
+        # of `just`). User-installed packages are never auto-removed.
+        for pkg in "${preinstalled[@]}"; do
+            dnf5 mark -y user "${pkg}" >/dev/null 2>&1 \
+                || echo "Note: ${pkg} already user-installed or not markable"
+        done
+    fi
+}
+
+# Remove every non-comment line in a package list that is actually
+# installed, as one dnf5 transaction. Names the base image no longer ships
+# are skipped so an upstream change cannot fail the build.
+remove_packages_from() {
+    local file="$1"
+    local candidates=()
+    local packages=()
+    local line
+    local pkg
+
+    if [[ ! -f "${file}" ]]; then
+        echo "Package list not found: ${file}; skipping removals" >&2
+        return 0
+    fi
+
+    while IFS= read -r line || [[ -n "${line}" ]]; do
+        # Strip comments and surrounding whitespace.
+        line="${line%%#*}"
+        line="${line#"${line%%[![:space:]]*}"}"
+        line="${line%"${line##*[![:space:]]}"}"
+        [[ -z "${line}" ]] && continue
+        candidates+=("${line}")
+    done < "${file}"
+
+    # Only pass names that are currently installed.
+    for pkg in "${candidates[@]}"; do
+        if rpm -q --quiet "${pkg}"; then
+            packages+=("${pkg}")
+        else
+            echo "Skipping ${pkg}: not installed"
+        fi
+    done
+
+    if (( ${#packages[@]} > 0 )); then
+        dnf5 remove -y "${packages[@]}"
     fi
 }
 
@@ -47,6 +105,11 @@ echo "Building profile: ${PROFILE}"
 
 install_packages_from "${COMMON_PACKAGES}"
 install_packages_from "${PROFILE_DIR}/packages.txt"
+
+# Trim base-image packages we do not use (see packages-remove.txt). This
+# runs after the installs so the removal transaction matches the verified
+# end state (base image plus this recipe's packages).
+remove_packages_from "${REMOVE_PACKAGES}"
 
 # Copy common files first, then the profile overlay so profile-specific files
 # win over both package defaults and the common system_files tree.
