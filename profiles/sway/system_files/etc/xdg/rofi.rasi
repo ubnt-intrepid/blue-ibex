@@ -1,5 +1,10 @@
 /* System-wide rofi defaults (Ayu Mirage). Per-user override:
-   ~/.config/rofi/config.rasi (loaded instead of this file when present). */
+   ~/.config/rofi/config.rasi (loaded instead of this file when present).
+
+   Path note: rofi looks for the bare "rofi.rasi" directly under each
+   XDG_CONFIG_DIRS entry (glib falls back to /etc/xdg when unset), NOT
+   under a rofi/ subdirectory — /etc/xdg/rofi/config.rasi is silently
+   ignored. Hence this file lives at /etc/xdg/rofi.rasi. */
 
 configuration {
     modi: "drun,run";
