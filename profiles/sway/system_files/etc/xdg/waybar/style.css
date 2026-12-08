@@ -1,0 +1,126 @@
+/* System-wide waybar style (Ayu Mirage). Per-user overrides:
+   ~/.config/waybar/style.css */
+
+* {
+    font-family: 'Moralerspace Argon HW', 'Font Awesome 7 Free Solid', 'Noto Sans CJK JP', sans-serif;
+    font-size: 13px;
+    min-height: 0;
+}
+
+/* Full-width flush bar; module pills keep their inner rounding. */
+window#waybar {
+    background-color: rgba(36, 41, 54, 0.92);
+    color: #cccac2;
+    border-radius: 0;
+    transition-property: background-color;
+    transition-duration: 0.3s;
+}
+
+window#waybar.hidden {
+    opacity: 0.15;
+}
+
+tooltip {
+    background: #2d3543;
+    border: 1px solid #343b4f;
+    border-radius: 8px;
+    color: #cccac2;
+    padding: 6px 10px;
+}
+
+#workspaces button {
+    padding: 0 10px;
+    margin: 4px 2px;
+    border-radius: 8px;
+    background-color: transparent;
+    color: #707a8c;
+}
+
+#workspaces button:hover {
+    background-color: rgba(45, 53, 67, 0.8);
+}
+
+#workspaces button.focused,
+#workspaces button.active {
+    background-color: #2d3543;
+    color: #ffcc66;
+}
+
+#workspaces button.urgent {
+    background-color: #f07171;
+    color: #242936;
+}
+
+#mode {
+    margin: 4px 2px;
+    padding: 0 10px;
+    border-radius: 8px;
+    background-color: #ffcc66;
+    color: #242936;
+}
+
+#window {
+    color: #cccac2;
+    margin: 0 8px 0 4px;
+}
+
+#idle_inhibitor,
+#tray,
+#pulseaudio,
+#cpu,
+#memory,
+#backlight,
+#power-profiles-daemon,
+#battery,
+#clock {
+    margin: 4px 2px;
+    padding: 0 10px;
+    border-radius: 8px;
+}
+
+#idle_inhibitor.activated {
+    color: #ffcc66;
+}
+
+#mpris {
+    color: #d5ff80;
+}
+
+#cpu.warning, #memory.warning {
+    color: #ffd173;
+}
+
+#pulseaudio.muted {
+    color: #707a8c;
+}
+
+#battery.warning {
+    color: #ffd173;
+}
+
+#battery.critical {
+    color: #f07171;
+    animation: blink 1s steps(2) infinite;
+}
+
+@keyframes blink {
+    50% {
+        color: #242936;
+        background-color: #f07171;
+    }
+}
+
+#clock {
+    background-color: #2d3543;
+    color: #ffcc66;
+}
+
+#pulseaudio:hover,
+#cpu:hover,
+#memory:hover,
+#backlight:hover,
+#power-profiles-daemon:hover,
+#battery:hover,
+#clock:hover {
+    background-color: rgba(45, 53, 67, 0.8);
+}

@@ -64,6 +64,12 @@ papirus-icon-theme
 qt6ct
 dconf
 
+# Build-time fetch helpers. build.sh downloads and verifies the
+# Moralerspace font archive (curl) and unpacks it (unzip); the base image
+# ships both, but pin them so a base change cannot break the build silently.
+curl
+unzip
+
 # Interactive shell tools.
 # fzf ships in the base image as a weak dependency of `just`. Pinning it
 # here marks it as a user tool so it survives the packages-remove.txt

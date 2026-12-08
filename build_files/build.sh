@@ -111,6 +111,42 @@ install_packages_from "${PROFILE_DIR}/packages.txt"
 # end state (base image plus this recipe's packages).
 remove_packages_from "${REMOVE_PACKAGES}"
 
+# Vendor the Moralerspace Argon HW font (SIL OFL 1.1) into /usr/share/fonts.
+# The Sway shell references it (sway, waybar, rofi, dunst, swaynag, foot);
+# no Fedora package ships Moralerspace. The upstream release zip bundles
+# all five families (~102 MB), so only the Argon HW weights the shell uses
+# are kept. Both downloads are pinned with sha256 so an upstream change
+# breaks the build loudly instead of shipping an unverified binary.
+# curl and unzip are pinned in packages-common.txt for the same reason.
+# No fontconfig cache is baked: the /var/cache build mount discards it,
+# and fontconfig rebuilds the per-user cache on first use.
+install_moralerspace_font() {
+    local version="2.0.0"
+    local zip_url="https://github.com/yuru7/moralerspace/releases/download/v${version}/MoralerspaceHW_v${version}.zip"
+    local zip_sha256="500a7774297c829265ebd472b6d8c1159cfb3e9daa4ca0570170af541b991b7d"
+    local license_url="https://raw.githubusercontent.com/yuru7/moralerspace/main/LICENSE"
+    local license_sha256="9d23767271951afeaddbe5de4dec5d1cb60456c06f45e4d04fbb9ab517d79e30"
+    local tmpdir
+    tmpdir="$(mktemp -d)"
+
+    curl -fsSL --retry 3 -o "${tmpdir}/moralerspace.zip" "${zip_url}"
+    echo "${zip_sha256}  ${tmpdir}/moralerspace.zip" | sha256sum -c -
+
+    curl -fsSL --retry 3 -o "${tmpdir}/LICENSE" "${license_url}"
+    echo "${license_sha256}  ${tmpdir}/LICENSE" | sha256sum -c -
+
+    unzip -j -o "${tmpdir}/moralerspace.zip" \
+        "MoralerspaceHW_v${version}/MoralerspaceArgonHW-*.ttf" \
+        -d "${tmpdir}/fonts"
+    install -Dm644 -t /usr/share/fonts/moralerspace-argon-hw "${tmpdir}/fonts"/*.ttf
+    install -Dm644 "${tmpdir}/LICENSE" \
+        /usr/share/fonts/moralerspace-argon-hw/LICENSE
+
+    rm -rf "${tmpdir}"
+}
+
+install_moralerspace_font
+
 # Copy common files first, then the profile overlay so profile-specific files
 # win over both package defaults and the common system_files tree.
 cp -avf "${REPO_ROOT}/system_files"/. /

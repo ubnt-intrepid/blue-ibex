@@ -1,0 +1,50 @@
+# System-wide dunst defaults (Ayu Mirage). Per-user override:
+# ~/.config/dunst/dunstrc
+#
+# Icons resolve through the recursive lookup with the Papirus theme,
+# matching the GTK/Qt icon standard set in system_files/etc/dconf.
+
+[global]
+    origin = top-right
+    offset = 12x48
+    width = 360
+    notification_limit = 4
+    gap_size = 8
+
+    font = Moralerspace Argon HW 10
+    icon_position = left
+    enable_recursive_icon_lookup = true
+    icon_theme = Papirus
+    max_icon_size = 48
+    text_icon_padding = 12
+
+    padding = 12
+    horizontal_padding = 14
+    frame_width = 2
+    frame_color = #3d445c
+    separator_color = frame
+    corner_radius = 10
+
+    timeout = 5
+
+    progress_bar_height = 8
+    progress_bar_frame_width = 1
+    progress_bar_corner_radius = 4
+
+[urgency_low]
+    background = #242936f2
+    foreground = #707a8c
+    frame_color = #3d445c
+    timeout = 4
+
+[urgency_normal]
+    background = #242936f2
+    foreground = #cccac2
+    frame_color = #ffcc66
+    timeout = 5
+
+[urgency_critical]
+    background = #2e2430f2
+    foreground = #f07171
+    frame_color = #f07171
+    timeout = 0

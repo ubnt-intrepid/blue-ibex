@@ -17,8 +17,8 @@ profile; the layout is ready for more window managers.
 | OS identity | `/usr/lib/os-release` rebranded so GRUB/BLS shows `blue-ibex <version> (<profile>)` instead of Fedora's release name |
 | Login manager | `greetd` + `tuigreet` on VT 1 (instead of SDDM) |
 | Japanese input | `fcitx5` + `fcitx5-skk`, autostarted; new users get SKK as the default input method |
-| Fonts | Noto Sans CJK (`google-noto-sans-cjk-fonts`), used as the GTK/Qt UI font |
-| Theming | Breeze Dark for GTK3/4, qt6ct (Fusion + Breeze Dark palette) for Qt 6, Papirus icons, Breeze cursors, dark color-scheme for libadwaita; system dconf defaults extend the theme to Flatpak apps via the settings portal |
+| Fonts | Noto Sans CJK (`google-noto-sans-cjk-fonts`) as the GTK/Qt UI font; Moralerspace Argon HW (SIL OFL, sha256-pinned download at build time) for the Sway shell and foot |
+| Theming | Breeze Dark for GTK3/4, qt6ct (Fusion + Breeze Dark palette) for Qt 6, Papirus icons, Breeze cursors, dark color-scheme for libadwaita; system dconf defaults extend the theme to Flatpak apps via the settings portal. The compositor shell itself (waybar, rofi, dunst, swaylock, swaynag, foot) is themed Ayu Mirage to match foot's ayu-mirage terminal |
 | Keyboard (console) | Japanese `jp106` keymap with Caps Lock remapped to Control (`jp106-nocaps`) |
 | Keyboard (X11 / Wayland) | `jp` layout, `jp106` model, `ctrl:nocaps` |
 | Security keys | `pam-u2f`, `pamu2fcfg`, `yubikey-manager` installed for U2F/FIDO2 login |
@@ -38,7 +38,7 @@ build_files/
 profiles/
   sway/
     packages.txt            # Sway-only packages
-    system_files/           # /etc/greetd, /etc/sway, ...
+    system_files/           # /etc/{greetd,sway,swaylock,swaynag,xdg/...}
 system_files/               # files shared by all profiles
 docs/                       # deep dives: rechunking, CI mechanics, signing
 ```
@@ -178,12 +178,16 @@ podman run --rm -it localhost/blue-ibex:sway bash
 # inside the container:
 rpm -q sway greetd tuigreet fcitx5 fcitx5-skk zsh chezmoi git nautilus
 rpm -q breeze-gtk-gtk3 breeze-gtk-gtk4 breeze-cursor-theme papirus-icon-theme qt6ct
+rpm -q fontawesome-7-free-fonts
+ls -l /usr/share/fonts/moralerspace-argon-hw/
 cat /etc/greetd/config.toml
 cat /etc/vconsole.conf
 ls -l /usr/local/share/kbd/keymaps/
 cat /etc/gtk-3.0/settings.ini
 cat /etc/dconf/db/local.d/00-theme
 ls -l /etc/dconf/db/local   # compiled by `dconf update` during the build
+cat /etc/sway/config.d/20-appearance.conf
+cat /etc/xdg/foot/foot.ini
 ```
 
 If rootless podman cannot create the build storage, run the same command
@@ -200,8 +204,8 @@ with `sudo podman build`.
 
 - The graphical session is Sway using Fedora's `sway-config-fedora`
   defaults. Sway-specific system files live in
-  `profiles/sway/system_files/etc/sway/config.d/` (currently only
-  `10-keyboard.conf`); per-user overrides go in `~/.config/sway/config.d/`.
+  `profiles/sway/system_files/etc/sway/config.d/` (keyboard, Ayu Mirage
+  appearance); per-user overrides go in `~/.config/sway/config.d/`.
 - `greetd` + `tuigreet` is the login manager. It runs on VT 1 and launches
   `start-sway`, as configured in
   `profiles/sway/system_files/etc/greetd/config.toml`, so the Fedora
@@ -246,6 +250,12 @@ always win because every mechanism below has a user-level equivalent:
 | Flatpak GTK apps | dconf system defaults (`/etc/dconf/db/local.d/00-theme`) served by the xdg-desktop-portal-gtk settings backend | `gsettings set org.gnome.desktop.interface <key> <value>` |
 | Qt 6 apps (fcitx5-configtool, lxqt-policykit) | `QT_QPA_PLATFORMTHEME=qt6ct` + `/etc/xdg/qt6ct/qt6ct.conf` | `~/.config/qt6ct/qt6ct.conf` (seeded from the system copy on first launch; edit with the `qt6ct` GUI) |
 | Cursor (Sway, X11/XWayland, Qt) | `XCURSOR_THEME`/`XCURSOR_SIZE` from `/etc/environment.d/91-theme.conf` | `~/.config/environment.d/` |
+| Sway chrome (wallpaper, gaps, borders, palette) | `/etc/sway/config.d/20-appearance.conf` via the layered include | `~/.config/sway/config.d/` |
+| waybar | `/etc/xdg/waybar/{config.jsonc,style.css}` | `~/.config/waybar/` |
+| rofi | `/etc/xdg/rofi/config.rasi` (loaded only when no user config exists) | `~/.config/rofi/config.rasi` |
+| dunst | `/etc/xdg/dunst/dunstrc` (Papirus icons via recursive lookup) | `~/.config/dunst/dunstrc` |
+| swaylock / swaynag | `/etc/swaylock/config`, `/etc/swaynag/config` | `~/.config/{swaylock,swaynag}/config` |
+| foot | `/etc/xdg/foot/foot.ini` (ayu-mirage + Moralerspace Argon HW) | `~/.config/foot/foot.ini` |
 
 Notes:
 
@@ -258,8 +268,18 @@ Notes:
   the real Breeze Qt style would require.
 - The Breeze cursor directory is named `breeze_cursors` (display name
   "Breeze Dark", white cursors for dark backgrounds).
-- Waybar (GTK3) picks up the theme automatically; foot, rofi and dunst
-  use their own configs (`/etc/xdg/foot`, `/etc/xdg/dunst`, chezmoi).
+- The compositor shell deliberately runs a second, smaller palette: **Ayu
+  Mirage** (`#242936` background, `#ffcc66` accent) matching foot's
+  built-in `ayu-mirage` terminal theme, while applications stay Breeze
+  Dark. sway 1.12 has no `corner_radius`/`shadows`, so windows keep square
+  corners and rounding is expressed by the waybar, rofi and dunst panels
+  instead.
+- waybar's `power-profiles-daemon` module keeps working even though the
+  host runs tuned: the `tuned-ppd` compatibility daemon owns the PPD D-Bus
+  names, and clicking the module cycles profiles.
+- The Moralerspace Argon HW font (SIL OFL 1.1) used across the shell is
+  downloaded and sha256-pinned by `build_files/build.sh`; the license
+  ships alongside the font in `/usr/share/fonts/moralerspace-argon-hw/`.
 
 ## Notes and limitations
 

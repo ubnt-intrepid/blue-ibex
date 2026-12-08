@@ -23,3 +23,8 @@ wlsunset
 
 # Portal backend for wlroots-based compositors
 xdg-desktop-portal-wlr
+
+# Shell icons: Font Awesome 7 Solid, referenced by name in
+# /etc/xdg/waybar/style.css. A weak dependency of waybar in Fedora; pinned
+# so the themed bar cannot lose its icons silently.
+fontawesome-7-free-fonts

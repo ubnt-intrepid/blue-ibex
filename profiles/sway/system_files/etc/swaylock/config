@@ -1,0 +1,15 @@
+# System-wide swaylock defaults (Ayu Mirage). Per-user override:
+# ~/.config/swaylock/config
+
+color=#242936FF
+inside-color=#2d3543
+inside-clear-color=#2d3543
+inside-ver-color=#2d3543
+inside-wrong-color=#3a2e35
+ring-color=#343b4f
+ring-clear-color=#ffcc66
+ring-ver-color=#5ccfe6
+ring-wrong-color=#f07171
+key-hl-color=#d5ff80
+bs-hl-color=#f07171
+show-failed-attempts

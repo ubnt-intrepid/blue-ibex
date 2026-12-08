@@ -1,0 +1,146 @@
+// System-wide waybar defaults (Ayu Mirage). Per-user overrides:
+// ~/.config/waybar/{config.jsonc,style.css}
+// Icons use Font Awesome 7 (Solid face), pinned in packages.txt.
+{
+    "layer": "top",
+    "position": "top",
+    "height": 34,
+    "margin": 0,
+    "spacing": 4,
+
+    // The window title is pinned to the left group; the center stays empty
+    // (the resize-mode chip appears at the end of the left group).
+    "modules-left": [
+        "sway/workspaces",
+        "sway/window",
+        "sway/mode"
+    ],
+    "modules-center": [],
+    "modules-right": [
+        "mpris",
+        "idle_inhibitor",
+        "tray",
+        "pulseaudio",
+        "cpu",
+        "memory",
+        "backlight",
+        "power-profiles-daemon",
+        "battery",
+        "clock"
+    ],
+
+    "sway/workspaces": {
+        "disable-scroll": false,
+        "format": "{name}",
+        "persistent_workspaces": {
+            "1": [],
+            "2": [],
+            "3": [],
+            "4": [],
+            "5": []
+        }
+    },
+
+    "sway/mode": {
+        "format": "<span style=\"italic\">{}</span>"
+    },
+
+    "sway/window": {
+        "max-length": 60,
+        "tooltip": false
+    },
+
+    // Hidden while nothing is playing; follows the active player through
+    // playerctld (D-Bus activated). Left click toggles play/pause, middle
+    // and right click skip tracks.
+    "mpris": {
+        "format": "{player_icon} {dynamic}",
+        "format-paused": "{status_icon} {dynamic}",
+        "format-stopped": "{status_icon} {dynamic}",
+        "player-icons": {
+            "default": "\uf001"
+        },
+        "status-icons": {
+            "playing": "\uf04b",
+            "paused": "\uf04c",
+            "stopped": "\uf04d"
+        },
+        "dynamic-order": ["title", "artist", "position", "length"],
+        "dynamic-separator": " — ",
+        "title-len": 35,
+        "artist-len": 20,
+        "dynamic-len": 50,
+        "tooltip-format": "{player}: {dynamic}",
+        "interval": 1
+    },
+
+    "idle_inhibitor": {
+        "format": "{icon}",
+        "format-icons": {
+            "activated": "\uf06e",
+            "deactivated": "\uf070"
+        }
+    },
+
+    "tray": {
+        "icon-size": 18,
+        "spacing": 8
+    },
+
+    "pulseaudio": {
+        "format": "{icon} {volume}%",
+        "format-bluetooth": "{icon} {volume}%",
+        "format-muted": "\uf026 {volume}%",
+        "format-icons": {
+            "headphone": "\uf025",
+            "default": ["\uf027", "\uf028"]
+        },
+        "on-click": "pavucontrol"
+    },
+
+    "cpu": {
+        "format": "\uf2db {usage}%",
+        "tooltip": false
+    },
+
+    "memory": {
+        "format": "\uf538 {percentage}%",
+        "tooltip": false
+    },
+
+    "backlight": {
+        "format": "\uf185 {percent}%",
+        "tooltip": false
+    },
+
+    // Functional through the tuned-ppd compatibility D-Bus API (the host
+    // runs tuned, not power-profiles-daemon itself); click cycles profiles.
+    "power-profiles-daemon": {
+        "format": "{icon}",
+        "tooltip": true,
+        "tooltip-format": "Power profile: {profile}\nCPU driver: {cpu_driver}\nPlatform driver: {platform_driver}",
+        "format-icons": {
+            "performance": "\uf0e7",
+            "balanced": "\uf24e",
+            "power-saver": "\uf06c"
+        }
+    },
+
+    "battery": {
+        "states": {
+            "warning": 30,
+            "critical": 15
+        },
+        "format": "{icon} {capacity}%",
+        "format-charging": "\uf0e7 {capacity}%",
+        "format-plugged": "\uf1e6 {capacity}%",
+        "format-icons": [
+            "\uf244", "\uf243", "\uf242", "\uf241", "\uf240"
+        ]
+    },
+
+    "clock": {
+        "format": "{:%H:%M}",
+        "tooltip-format": "<big>{:%Y %B}</big>\n<tt><small>{calendar}</small></tt>"
+    }
+}
