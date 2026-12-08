@@ -50,6 +50,20 @@ plymouth-system-theme
 tuned-ppd
 tuned-switcher
 
+# GTK/Qt theme, shared by all desktop profiles: Breeze Dark.
+# breeze-gtk-gtk3/gtk4 pull breeze-gtk-common (theme assets) with them;
+# the GTK2 subpackage is deliberately not installed. The cursor dir
+# "breeze_cursors" is the white "Breeze Dark" cursor set for dark UIs.
+# dconf is already pulled in transitively (blueman, flatpak), but the
+# system theme defaults in /etc/dconf/db/local.d and the build-time
+# `dconf update` rely on it, so pin it like fzf below.
+breeze-gtk-gtk3
+breeze-gtk-gtk4
+breeze-cursor-theme
+papirus-icon-theme
+qt6ct
+dconf
+
 # Interactive shell tools.
 # fzf ships in the base image as a weak dependency of `just`. Pinning it
 # here marks it as a user tool so it survives the packages-remove.txt

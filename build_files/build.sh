@@ -118,6 +118,12 @@ if [[ -d "${PROFILE_DIR}/system_files" ]]; then
     cp -avf "${PROFILE_DIR}/system_files"/. /
 fi
 
+# Compile the system dconf database from /etc/dconf/db/local.d. The dconf
+# RPM ships /etc/dconf/profile/user with system-db:local, so gsettings on
+# the host and the xdg-desktop-portal-gtk settings backend (Flatpak apps)
+# read the compiled result at runtime.
+dconf update
+
 # Ship the cosign public key next to the signature enforcement policy in
 # system_files/etc/containers/policy.json. The Containerfile guarantees the
 # key is part of the build context; without it the image would carry a

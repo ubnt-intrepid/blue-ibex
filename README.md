@@ -17,7 +17,8 @@ profile; the layout is ready for more window managers.
 | OS identity | `/usr/lib/os-release` rebranded so GRUB/BLS shows `blue-ibex <version> (<profile>)` instead of Fedora's release name |
 | Login manager | `greetd` + `tuigreet` on VT 1 (instead of SDDM) |
 | Japanese input | `fcitx5` + `fcitx5-skk`, autostarted; new users get SKK as the default input method |
-| Fonts | Noto Sans CJK (`google-noto-sans-cjk-fonts`) |
+| Fonts | Noto Sans CJK (`google-noto-sans-cjk-fonts`), used as the GTK/Qt UI font |
+| Theming | Breeze Dark for GTK3/4, qt6ct (Fusion + Breeze Dark palette) for Qt 6, Papirus icons, Breeze cursors, dark color-scheme for libadwaita; system dconf defaults extend the theme to Flatpak apps via the settings portal |
 | Keyboard (console) | Japanese `jp106` keymap with Caps Lock remapped to Control (`jp106-nocaps`) |
 | Keyboard (X11 / Wayland) | `jp` layout, `jp106` model, `ctrl:nocaps` |
 | Security keys | `pam-u2f`, `pamu2fcfg`, `yubikey-manager` installed for U2F/FIDO2 login |
@@ -116,6 +117,9 @@ sudo systemctl reboot
 - **Change a profile's files/config**: use
   `profiles/<name>/system_files/`. Profile files are copied after common
   files, so they win.
+- **Change the theme**: GTK/Qt/cursor/dconf theme files live under
+  `system_files/` (see "Theming" below). Theme packages are in
+  `build_files/packages-common.txt`.
 - **Sway defaults**: add
   `profiles/sway/system_files/etc/sway/config.d/*.conf`. Per-user overrides
   belong in `~/.config/sway/config.d/`.
@@ -173,9 +177,13 @@ podman run --rm -it localhost/blue-ibex:sway bash
 
 # inside the container:
 rpm -q sway greetd tuigreet fcitx5 fcitx5-skk zsh chezmoi git nautilus
+rpm -q breeze-gtk-gtk3 breeze-gtk-gtk4 breeze-cursor-theme papirus-icon-theme qt6ct
 cat /etc/greetd/config.toml
 cat /etc/vconsole.conf
 ls -l /usr/local/share/kbd/keymaps/
+cat /etc/gtk-3.0/settings.ini
+cat /etc/dconf/db/local.d/00-theme
+ls -l /etc/dconf/db/local   # compiled by `dconf update` during the build
 ```
 
 If rootless podman cannot create the build storage, run the same command
@@ -223,6 +231,35 @@ with `sudo podman build`.
   ```bash
   install -Dm644 /etc/skel/.config/fcitx5/profile ~/.config/fcitx5/profile
   ```
+
+## Theming
+
+The desktop look is Breeze Dark across toolkits. Compositor-independent
+theme files live in `system_files/`; per-user overrides (chezmoi, etc.)
+always win because every mechanism below has a user-level equivalent:
+
+| Consumers | Mechanism | User override |
+|---|---|---|
+| GTK3 apps | `/etc/gtk-3.0/settings.ini` | `~/.config/gtk-3.0/settings.ini` |
+| GTK4 apps | `/etc/gtk-4.0/settings.ini` (non-libadwaita only) + dark color-scheme | `~/.config/gtk-4.0/settings.ini` |
+| libadwaita apps (nautilus) | color-scheme from the settings above | same |
+| Flatpak GTK apps | dconf system defaults (`/etc/dconf/db/local.d/00-theme`) served by the xdg-desktop-portal-gtk settings backend | `gsettings set org.gnome.desktop.interface <key> <value>` |
+| Qt 6 apps (fcitx5-configtool, lxqt-policykit) | `QT_QPA_PLATFORMTHEME=qt6ct` + `/etc/xdg/qt6ct/qt6ct.conf` | `~/.config/qt6ct/qt6ct.conf` (seeded from the system copy on first launch; edit with the `qt6ct` GUI) |
+| Cursor (Sway, X11/XWayland, Qt) | `XCURSOR_THEME`/`XCURSOR_SIZE` from `/etc/environment.d/91-theme.conf` | `~/.config/environment.d/` |
+
+Notes:
+
+- `gtk-theme-name` does not affect libadwaita apps; those follow the
+  color-scheme, which is why it is set to dark explicitly. Breeze's GTK4
+  CSS only styles non-libadwaita GTK4 apps.
+- The Qt palette (`/usr/share/qt6ct/colors/breeze-dark.conf`) is mapped
+  from KDE's `BreezeDark.colors` (plasma-breeze-common) — Qt apps render
+  with Fusion + that palette instead of pulling in the KF6 stack that
+  the real Breeze Qt style would require.
+- The Breeze cursor directory is named `breeze_cursors` (display name
+  "Breeze Dark", white cursors for dark backgrounds).
+- Waybar (GTK3) picks up the theme automatically; foot, rofi and dunst
+  use their own configs (`/etc/xdg/foot`, `/etc/xdg/dunst`, chezmoi).
 
 ## Notes and limitations
 

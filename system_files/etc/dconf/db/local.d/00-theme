@@ -1,0 +1,16 @@
+# System-wide theme defaults served through the dconf "local" system
+# database. The dconf RPM ships /etc/dconf/profile/user, which reads this
+# database, and build.sh compiles it with `dconf update`.
+#
+# Host GTK apps can query these keys via gsettings; more importantly the
+# xdg-desktop-portal-gtk settings backend serves them to Flatpak apps, so
+# sandboxed GTK3/4 apps follow the same theme, dark color-scheme, icons,
+# cursor and font as the host. Users override any key per account with
+# `gsettings set org.gnome.desktop.interface <key> <value>`.
+[org/gnome/desktop/interface]
+color-scheme='prefer-dark'
+gtk-theme='Breeze-Dark'
+icon-theme='Papirus'
+cursor-theme='breeze_cursors'
+cursor-size=24
+font-name='Noto Sans CJK JP 10'
