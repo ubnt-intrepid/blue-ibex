@@ -70,6 +70,11 @@ dconf
 curl
 unzip
 
+# build.sh regenerates the fontconfig caches after the last font-changing
+# step. The base image ships fontconfig transitively, but build.sh calls
+# fc-cache, so pin it like curl and unzip above.
+fontconfig
+
 # Interactive shell tools.
 # fzf ships in the base image as a weak dependency of `just`. Pinning it
 # here marks it as a user tool so it survives the packages-remove.txt

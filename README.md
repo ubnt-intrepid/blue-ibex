@@ -17,7 +17,7 @@ profile; the layout is ready for more window managers.
 | OS identity | `/usr/lib/os-release` rebranded so GRUB/BLS shows `blue-ibex <version> (<profile>)` instead of Fedora's release name |
 | Login manager | `greetd` + `tuigreet` on VT 1 (instead of SDDM) |
 | Japanese input | `fcitx5` + `fcitx5-skk`, autostarted; new users get SKK as the default input method |
-| Fonts | Noto Sans CJK (`google-noto-sans-cjk-fonts`) as the GTK/Qt UI font; Moralerspace Argon HW (SIL OFL, sha256-pinned download at build time) for the Sway shell and foot |
+| Fonts | Noto Sans CJK (`google-noto-sans-cjk-fonts`) as the GTK/Qt UI font; Moralerspace Argon HW (SIL OFL, sha256-pinned download at build time) for the Sway shell and foot; fontconfig caches baked with epoch-normalized directory mtimes so they keep working on ostree checkouts (details in `build_files/build.sh`) |
 | Theming | Breeze Dark for GTK3/4, qt6ct (Fusion + Breeze Dark palette) for Qt 6, Papirus icons, Breeze cursors, dark color-scheme for libadwaita; system dconf defaults extend the theme to Flatpak apps via the settings portal. The compositor shell itself (waybar, rofi, dunst, swaylock, swaynag, foot) is themed Ayu Mirage to match foot's ayu-mirage terminal |
 | Keyboard (console) | Japanese `jp106` keymap with Caps Lock remapped to Control (`jp106-nocaps`) |
 | Keyboard (X11 / Wayland) | `jp` layout, `jp106` model, `ctrl:nocaps` |
@@ -180,6 +180,13 @@ rpm -q sway greetd tuigreet fcitx5 fcitx5-skk zsh chezmoi git nautilus
 rpm -q breeze-gtk-gtk3 breeze-gtk-gtk4 breeze-cursor-theme papirus-icon-theme qt6ct
 rpm -q fontawesome-7-free-fonts
 ls -l /usr/share/fonts/moralerspace-argon-hw/
+# Regression check for the baked fontconfig caches: simulate the epoch
+# mtimes of an ostree checkout, then confirm that a user with an empty
+# HOME still enumerates the vendored font through the shipped caches
+# (a stale parent cache validated by matching mtimes hides new font
+# directories; build.sh regenerates them for exactly this reason).
+find /usr/share/fonts -type d -exec touch -d @0 {} +
+env HOME=/tmp/fresh fc-list | grep -i moralerspace
 cat /etc/greetd/config.toml
 cat /etc/vconsole.conf
 ls -l /usr/local/share/kbd/keymaps/
