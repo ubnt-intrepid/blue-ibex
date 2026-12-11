@@ -6,16 +6,18 @@ built with GitHub Actions and deployed to the host with `bootc`.
 The image is a thin customization layer on top of
 `ghcr.io/ublue-os/base-main:latest` (Fedora + Universal Blue defaults, no
 desktop environment): the whole OS is defined in this repository instead
-of being tweaked on the machine by hand. Sway is currently the only
-profile; the layout is ready for more window managers.
+of being tweaked on the machine by hand. Sway is the window manager
+shipped today; the greeter offers a login-time session menu, so more
+window managers can be added to the same image rather than built as
+separate variants.
 
 ## What this image changes
 
 | Area | Change |
 |---|---|
-| Desktop | Sway profile, built on Fedora's `sway-config-fedora` defaults (Waybar, foot, rofi, dunst) |
-| OS identity | `/usr/lib/os-release` rebranded so GRUB/BLS shows `blue-ibex <version> (<profile>)` instead of Fedora's release name |
-| Login manager | `greetd` + `tuigreet` on VT 1 (instead of SDDM) |
+| Desktop | Sway built on Fedora's `sway-config-fedora` defaults (Waybar, foot, rofi, dunst); the window manager is picked in the greetd session menu, so a second WM could ship in the same image |
+| OS identity | `/usr/lib/os-release` rebranded so GRUB/BLS shows `blue-ibex <version>` instead of Fedora's release name |
+| Login manager | `greetd` + `tuigreet` on VT 1 (instead of SDDM), with a login-time session menu |
 | Japanese input | `fcitx5` + `fcitx5-skk`, autostarted; new users get SKK as the default input method |
 | Fonts | Noto Sans CJK (`google-noto-sans-cjk-fonts`) as the GTK/Qt UI font; Moralerspace Argon HW (SIL OFL, sha256-pinned download at build time) for the Sway shell and foot; fontconfig caches baked with epoch-normalized directory mtimes so they keep working on ostree checkouts (details in `build_files/build.sh`) |
 | Theming | Breeze Dark for GTK3/4, qt6ct (Fusion + Breeze Dark palette) for Qt 6, Papirus icons, Breeze cursors, dark color-scheme for libadwaita; system dconf defaults extend the theme to Flatpak apps via the settings portal. The compositor shell itself (waybar, rofi, dunst, swaylock, swaynag, foot) is themed Ayu Mirage to match foot's ayu-mirage terminal |
@@ -28,31 +30,28 @@ profile; the layout is ready for more window managers.
 
 ## Repository layout
 
-Common packages and files live under `build_files/` and `system_files/`.
-Window-manager-specific pieces live under `profiles/<name>/`:
+Everything lives under `build_files/` and `system_files/`:
 
 ```text
 build_files/
-  build.sh                  # common build entrypoint
-  packages-common.txt       # packages shared by all profiles
-profiles/
-  sway/
-    packages.txt            # Sway-only packages
-    system_files/           # /etc/{greetd,sway,swaylock,swaynag,xdg/...}
-system_files/               # files shared by all profiles
+  build.sh                  # build entrypoint
+  packages.txt               # every package in the image
+  packages-remove.txt       # base-image packages to drop
+system_files/               # files copied over the package defaults
 docs/                       # deep dives: rechunking, CI mechanics, signing
 ```
 
-Images are published with one tag set per profile:
+Images are published with a single tag set:
 
 | Tag | Meaning |
 |---|---|
-| `:sway` | Moving Sway profile tag. Use this for `bootc upgrade`. |
-| `:latest` | Alias of the default profile (currently `:sway`). |
-| `:sway-YYYYMMDD` / `:sway-<sha>` | Immutable tags, created on manual workflow runs. |
+| `:latest` | Moving tag. Use this for `bootc switch` / `bootc upgrade`. |
+| `:YYYYMMDD` / `:<sha>` | Immutable tags, created on manual workflow runs. |
 
-Selecting a window manager is a **deployment-time choice**: switch the host
-to the profile tag you want. It is not a per-login session menu.
+The `:sway` tag of the earlier per-profile layout is retired (it last
+pointed at an unsigned manifest and is superseded by `:latest`). Selecting
+a window manager is a **login-time choice** — the greetd session menu —
+not a deployment-time choice.
 
 ## Deploying to a host
 
@@ -60,13 +59,12 @@ to the profile tag you want. It is not a per-login session menu.
 > is kept automatically.
 
 The published image is a **plain** bootc image, so the host needs `bootc`
-1.1 or later (every Fedora Atomic release since F41). `rpm-ostree rebase`
-cannot deploy it; that path requires a locally built OSTree image — see
-[docs/rechunking.md](docs/rechunking.md).
+1.1 or later (every Fedora Atomic release since F41). See
+[docs/rechunking.md](docs/rechunking.md) for the format details.
 
 ```bash
 # On the target machine
-sudo bootc switch ghcr.io/ubnt-intrepid/blue-ibex:sway
+sudo bootc switch ghcr.io/ubnt-intrepid/blue-ibex:latest
 sudo systemctl reboot
 ```
 
@@ -76,18 +74,18 @@ verification key and a scoped policy, so **after the first deployment**
 initial switch happens before the policy exists on the host. Details:
 [docs/signing.md](docs/signing.md).
 
-### Updating, rolling back, switching profiles
+### Updating and rolling back
 
 ```bash
 sudo bootc upgrade            # apply a newer build of the same tag
 sudo bootc rollback           # go back to the previous deployment
-sudo bootc switch ghcr.io/ubnt-intrepid/blue-ibex:niri   # once a niri profile exists
 sudo systemctl reboot
 ```
 
-`rpm-ostree upgrade` is deliberately not listed: it cannot import the plain
-image format this project publishes. `rpm-ostree status` still displays
-deployments fine; it just cannot pull new ones.
+`rpm-ostree upgrade` also works against the published image: the host of
+this image was deployed through `rpm-ostree rebase` and has been staging
+updates with `rpm-ostreed-automatic` since. `bootc upgrade` remains the
+canonical path; `rpm-ostree status` displays either kind of deployment.
 
 ### Without registry access (emergency)
 
@@ -98,39 +96,36 @@ over first:
 
 ```bash
 # Copy the image from your user's storage into root's storage
-podman image scp localhost/blue-ibex:sway root@localhost::
+podman image scp localhost/blue-ibex:latest root@localhost::
 
-# Or simply build as root: sudo podman build --build-arg PROFILE=sway -t localhost/blue-ibex:sway .
+# Or simply build as root: sudo podman build -t localhost/blue-ibex:latest .
 
-sudo bootc switch --transport containers-storage localhost/blue-ibex:sway
+sudo bootc switch --transport containers-storage localhost/blue-ibex:latest
 sudo systemctl reboot
 ```
 
 ## Making changes
 
-- **Add a common package**: append it to `build_files/packages-common.txt`.
-  The common list is limited to compositor-independent essentials; optional
+- **Add a package**: append it to `build_files/packages.txt`. Optional
   GUI helpers are grouped at the end and can be removed freely.
-- **Add a profile package**: append it to `profiles/<name>/packages.txt`.
-- **Change common files/config**: drop them under `system_files/` using
-  their absolute path (e.g. `system_files/etc/foo.conf` → `/etc/foo.conf`).
-- **Change a profile's files/config**: use
-  `profiles/<name>/system_files/`. Profile files are copied after common
-  files, so they win.
+- **Change files/config**: drop them under `system_files/` using
+  their absolute path (e.g. `system_files/etc/foo.conf` → `/etc/foo.conf`);
+  the build copies them over the package defaults.
 - **Change the theme**: GTK/Qt/cursor/dconf theme files live under
   `system_files/` (see "Theming" below). Theme packages are in
-  `build_files/packages-common.txt`.
-- **Sway defaults**: add
-  `profiles/sway/system_files/etc/sway/config.d/*.conf`. Per-user overrides
-  belong in `~/.config/sway/config.d/`.
-- **Login manager**: edit
-  `profiles/<name>/system_files/etc/greetd/config.toml`.
-- **Add a window-manager profile**:
-  1. Create `profiles/<name>/packages.txt`.
-  2. Add `profiles/<name>/system_files/` as needed (including a greetd
-     config).
-  3. Add the profile to the matrix in `.github/workflows/build.yml`.
-  4. Verify locally with `--build-arg PROFILE=<name>` before pushing.
+  `build_files/packages.txt`.
+- **Sway defaults**: add `system_files/etc/sway/config.d/*.conf`.
+  Per-user overrides belong in `~/.config/sway/config.d/`.
+- **Login manager**: edit `system_files/etc/greetd/config.toml`.
+- **Add another window manager** (same image, no variant needed):
+  1. Append its packages to `build_files/packages.txt`.
+  2. Ship its config under `system_files/`.
+  3. Ship a `system_files/usr/share/wayland-sessions/<name>.desktop`
+     entry whose `Exec=` runs a launcher that applies `/etc/environment.d/`
+     the way `start-sway` does for Sway — tuigreet then lists it
+     automatically.
+  4. Make sure `fcitx5` still autostarts in that session; the Sway path
+     relies on sway-systemd's XDG autostart handling.
 - **Enable a service**: add `systemctl enable <unit>` to
   `build_files/build.sh`.
 - **Rebase onto a new base**: change the `FROM` line in the `Containerfile`.
@@ -145,8 +140,8 @@ The workflow is `.github/workflows/build.yml`:
 
 | Trigger | Behaviour |
 |---|---|
-| Push to `main` | Build and push the moving tags (`:sway`, `:latest`) |
-| `workflow_dispatch` | Same, plus immutable `:sway-YYYYMMDD` / `:sway-<sha>` tags (default branch only) |
+| Push to `main` | Build and push the moving `:latest` tag |
+| `workflow_dispatch` | Same, plus immutable `:YYYYMMDD` / `:<sha>` tags (default branch only) |
 | Pull request | Build and rechunk only; nothing is pushed or signed |
 | Schedule | Weekly, Monday 10:05 UTC — rebuilds against the moving `base-main:latest` so hosts get Fedora updates without manual pushes |
 
@@ -164,16 +159,14 @@ enforcement design in [docs/signing.md](docs/signing.md).
 ### Local verification builds
 
 ```bash
-podman build --pull=always \
-  --build-arg PROFILE=sway \
-  -t localhost/blue-ibex:sway .
+podman build --pull=always -t localhost/blue-ibex:latest .
 ```
 
 The build runs `bootc container lint` at the end, so a successful build is
 already a rough sanity check. Inspect the result without booting it:
 
 ```bash
-podman run --rm -it localhost/blue-ibex:sway bash
+podman run --rm -it localhost/blue-ibex:latest bash
 
 # inside the container:
 rpm -q sway greetd tuigreet fcitx5 fcitx5-skk zsh chezmoi git nautilus
@@ -210,19 +203,22 @@ with `sudo podman build`.
 ## Desktop and Japanese input
 
 - The graphical session is Sway using Fedora's `sway-config-fedora`
-  defaults. Sway-specific system files live in
-  `profiles/sway/system_files/etc/sway/config.d/` (keyboard, Ayu Mirage
+  defaults. Sway's system files live in
+  `system_files/etc/sway/config.d/` (keyboard, Ayu Mirage
   appearance); per-user overrides go in `~/.config/sway/config.d/`.
-- `greetd` + `tuigreet` is the login manager. It runs on VT 1 and launches
-  `start-sway`, as configured in
-  `profiles/sway/system_files/etc/greetd/config.toml`, so the Fedora
-  environment handling (including `/etc/environment.d/`) is applied.
+- `greetd` + `tuigreet` is the login manager. It runs on VT 1 and offers
+  the sessions listed in `/usr/share/wayland-sessions` (menu key: F2), as
+  configured in `system_files/etc/greetd/config.toml`; `--remember-session`
+  reuses the last choice. The packaged `sway.desktop` runs `start-sway`,
+  so the Fedora environment handling (including `/etc/environment.d/`)
+  is applied.
 - `fcitx5` starts automatically with the session via an XDG autostart entry
   (not `fcitx5-autostart`, whose `/etc/profile.d` script still exports the
   legacy `GTK_IM_MODULE`). The default toggle key is Ctrl+Space; SKK is
   pre-selected as the default input method.
 - The XDG autostart entry is processed by Sway's `sway-systemd`
-  integration; a future profile needs an equivalent way to start `fcitx5`.
+  integration; a second window manager needs an equivalent way to start
+  `fcitx5`.
 - `/etc/environment.d/90-fcitx5.conf` keeps the IM environment minimal:
   - `XMODIFIERS=@im=fcitx` for X11 / XWayland clients (XIM)
   - `QT_IM_MODULE=fcitx` for Qt 5 / Qt < 6.8
@@ -290,9 +286,10 @@ Notes:
 
 ## Notes and limitations
 
-- Multiple profiles would currently rebuild the common package layer in
-  each matrix job. If build time becomes a problem, publish a common base
-  image and derive each profile from it.
+- A second window manager would ship in the same image and inherit the
+  same theme files; its own launcher must apply `/etc/environment.d/`
+  (see "Making changes") or theming and fcitx5 silently break in its
+  session.
 - The image tracks `ghcr.io/ublue-os/base-main:latest`, so a rebuild picks
   up whatever Fedora/ublue version is current; pin a tag or digest in the
   `Containerfile` if you want reproducible builds.

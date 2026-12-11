@@ -1,0 +1,15 @@
+[terminal]
+# Use the first VT. greetd.service conflicts with getty@tty1.service,
+# so systemd will stop the getty automatically.
+vt = 1
+
+[default_session]
+# tuigreet lists the sessions under /usr/share/wayland-sessions and lets
+# the user pick one at login (session menu: F2), so an additional window
+# manager only needs a .desktop entry there to become selectable. Without
+# a --cmd pin the choice is entirely login-time; --remember-session
+# reuses the last selection. The packaged sway.desktop runs start-sway,
+# Fedora's wrapper that imports environment.d (theming, fcitx5 vars)
+# before exec-ing sway.
+command = "tuigreet --time --remember --remember-session --asterisks"
+user = "greetd"

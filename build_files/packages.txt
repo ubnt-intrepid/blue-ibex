@@ -1,10 +1,10 @@
-# Packages shared by all desktop profiles.
+# Packages installed into the image.
 # One package per line. Blank lines and # comments are ignored.
 #
-# Keep this file focused on compositor-independent, generally required
-# components. Desktop-specific shells (bars, launchers, terminals, etc.) belong
-# in profiles/<name>/packages.txt. Optional GUI helpers are grouped at the end
-# so they are easy to remove for a leaner image.
+# The image ships one desktop; additional window managers (if ever added)
+# are installed here too and selected at the greetd login, not built as
+# separate image variants. Optional GUI helpers are grouped at the end so
+# they are easy to remove for a leaner image.
 
 # Security keys and authentication
 pam-u2f
@@ -50,7 +50,7 @@ plymouth-system-theme
 tuned-ppd
 tuned-switcher
 
-# GTK/Qt theme, shared by all desktop profiles: Breeze Dark.
+# GTK/Qt theme: Breeze Dark.
 # breeze-gtk-gtk3/gtk4 pull breeze-gtk-common (theme assets) with them;
 # the GTK2 subpackage is deliberately not installed. The cursor dir
 # "breeze_cursors" is the white "Breeze Dark" cursor set for dark UIs.
@@ -113,3 +113,33 @@ pavucontrol
 # Keyboard-driven document viewer, plus its PDF backend.
 zathura
 zathura-pdf-poppler
+
+# Sway session and Fedora's recommended configuration. The WM is a
+# login-time choice (greetd session menu), not a build-time variant; any
+# additional window manager's packages belong in this list too.
+sway
+sway-config-fedora
+sway-systemd
+swaybg
+swayidle
+swaylock
+
+# Sway desktop components
+waybar
+foot
+rofi
+dunst
+grim
+kanshi
+slurp
+wev
+wlr-randr
+wlsunset
+
+# Portal backend for wlroots-based compositors
+xdg-desktop-portal-wlr
+
+# Shell icons: Font Awesome 7 Solid, referenced by name in
+# /etc/xdg/waybar/style.css. A weak dependency of waybar in Fedora; pinned
+# so the themed bar cannot lose its icons silently.
+fontawesome-7-free-fonts

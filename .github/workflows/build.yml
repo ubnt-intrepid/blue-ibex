@@ -19,7 +19,6 @@ env:
   IMAGE_REGISTRY: ghcr.io
   IMAGE_OWNER: ${{ github.repository_owner }}
   IMAGE_NAME: blue-ibex
-  DEFAULT_PROFILE: sway
   # Pinned chunkah image used to rechunk the build before publishing.
   CHUNKAH_IMAGE: quay.io/coreos/chunkah:v0.7.1
 
@@ -31,19 +30,13 @@ concurrency:
 
 jobs:
   build:
-    name: Build ${{ matrix.profile }}
+    name: Build image
     runs-on: ubuntu-26.04
     # Rechunking with chunkah adds a noticeable chunk of build time.
     timeout-minutes: 90
     permissions:
       contents: read
       packages: write
-
-    strategy:
-      fail-fast: false
-      matrix:
-        profile:
-          - sway
 
     steps:
       - name: Checkout
@@ -73,23 +66,15 @@ jobs:
 
       - name: Compute image tags
         id: tags
-        env:
-          PROFILE: ${{ matrix.profile }}
         run: |
           set -euo pipefail
           image="${IMAGE_REGISTRY}/${IMAGE_OWNER,,}/${IMAGE_NAME}"
-          tags=("${PROFILE}")
-
-          # :latest always points at the default profile for backwards
-          # compatibility with existing hosts.
-          if [[ "${PROFILE}" == "${DEFAULT_PROFILE}" ]]; then
-            tags+=("latest")
-          fi
+          tags=("latest")
 
           # Immutable tags are opt-in via workflow_dispatch to avoid creating a
           # new date/sha tag on every push.
           if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
-            tags+=("${PROFILE}-$(date -u +%Y%m%d)" "${PROFILE}-${GITHUB_SHA::12}")
+            tags+=("$(date -u +%Y%m%d)" "${GITHUB_SHA::12}")
           fi
 
           printf 'image=%s\n' "${image}" >> "${GITHUB_OUTPUT}"
@@ -106,7 +91,6 @@ jobs:
 
       - name: Build image
         env:
-          PROFILE: ${{ matrix.profile }}
           IMAGE: ${{ steps.tags.outputs.image }}
           TAGS: ${{ steps.tags.outputs.tags }}
         run: |
@@ -118,7 +102,6 @@ jobs:
 
           sudo podman build \
             --pull=always \
-            --build-arg "PROFILE=${PROFILE}" \
             "${args[@]}" \
             --file Containerfile \
             .
@@ -132,7 +115,8 @@ jobs:
       #   fetch what actually changed;
       # - the OSTree data under /sysroot is pruned, so the published image
       #   is a "plain" bootc image (bootc >= 1.1 required to deploy;
-      #   rpm-ostree rebase cannot consume it).
+      #   current rpm-ostree consumes it as well, but bootc stays the
+      #   canonical path).
       # Local podman builds skip this step and stay OSTree-based.
       # See docs/rechunking.md.
       - name: Rechunk image with chunkah
@@ -243,13 +227,12 @@ jobs:
 
       - name: Write summary
         env:
-          PROFILE: ${{ matrix.profile }}
           IMAGE: ${{ steps.tags.outputs.image }}
           TAGS: ${{ steps.tags.outputs.tags }}
           DIGEST: ${{ steps.push.outputs.digest }}
         run: |
           {
-            echo "## Built ${IMAGE_NAME}:${PROFILE}"
+            echo "## Built ${IMAGE_NAME}"
             echo ""
             echo "Image: \`${IMAGE}\`"
             echo ""

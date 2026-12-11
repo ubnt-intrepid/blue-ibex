@@ -41,11 +41,12 @@ The result is a **plain** (non-OSTree) bootc image:
 
 - It deploys with `bootc` 1.1 and later (every Fedora Atomic release
   since F41).
-- `rpm-ostree rebase` **cannot** consume it. A host that needs that path
-  must deploy a locally built image instead: local builds keep the base
-  image's OSTree layering, stay `rpm-ostree rebase`-compatible, and still
-  deploy and update fine via `bootc` — but they keep shipping the bytes of
-  everything the removal list drops.
+- `rpm-ostree` can consume it too, at least on current Fedora Atomic
+  releases: this project's host was originally deployed with
+  `rpm-ostree rebase` onto the rechunked image and has been staging
+  weekly rebuilds through `rpm-ostreed-automatic` since. The earlier
+  claim that `rpm-ostree` cannot import the plain format was wrong;
+  `bootc` remains the canonical deployment path.
 
 Rechunking runs on every trigger, including pull requests where nothing is
 pushed. It costs extra build time and disk; that is why the build job
@@ -53,7 +54,7 @@ timeout is 90 minutes.
 
 ## Measured effect
 
-Against `base-main` 45.20261206 (sway profile): the layered build is
+Against `base-main` 45.20261206: the layered build is
 3.27 GB on the wire (261 layers, 6.75 GB unpacked); the rechunked image is
 2.36 GB across 128 layers — about 28% less to pull on every update,
 before counting the smaller per-package deltas between builds.

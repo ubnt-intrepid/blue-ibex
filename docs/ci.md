@@ -8,8 +8,8 @@ lockfile, the one-time registry setup, and runner constraints.
 
 | Trigger | Behaviour |
 |---|---|
-| Push to `main` | Build and push the moving tags (`:sway`, `:latest`) |
-| `workflow_dispatch` | Same, plus immutable `:sway-YYYYMMDD` / `:sway-<sha>` tags (default branch only) |
+| Push to `main` | Build and push the moving `:latest` tag |
+| `workflow_dispatch` | Same, plus immutable `:YYYYMMDD` / `:<sha>` tags (default branch only) |
 | Pull request | Build and rechunk only; nothing is pushed or signed |
 | Schedule | Weekly, Monday 10:05 UTC — rebuilds against the moving `base-main:latest` |
 
