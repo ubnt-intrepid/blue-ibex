@@ -11,6 +11,8 @@ LABEL org.opencontainers.image.title="blue-ibex" \
       org.opencontainers.image.description="Personal Universal Blue bootc image (Sway desktop, session selected at login)" \
       org.opencontainers.image.source="https://github.com/ubnt-intrepid/blue-ibex"
 
+# Cache mounts speed up repeat local builds; the tmpfs keeps build-time
+# scratch out of the image. Neither leaks into the final image.
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=cache,dst=/var/cache \
     --mount=type=cache,dst=/var/log \

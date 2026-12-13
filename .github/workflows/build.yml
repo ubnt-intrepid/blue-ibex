@@ -106,19 +106,13 @@ jobs:
             --file Containerfile \
             .
 
-      # Rechunk the built image with chunkah before anything is pushed.
-      # The final filesystem is re-split into content-based layers grouped
-      # by package, so:
-      # - bytes of packages removed by packages-remove.txt stop shipping
-      #   (with plain layering they stay buried in the base blobs);
-      # - unchanged packages land in identical layers and updates only
-      #   fetch what actually changed;
-      # - the OSTree data under /sysroot is pruned, so the published image
-      #   is a "plain" bootc image (bootc >= 1.1 required to deploy;
-      #   current rpm-ostree consumes it as well, but bootc stays the
-      #   canonical path).
-      # Local podman builds skip this step and stay OSTree-based.
-      # See docs/rechunking.md.
+      # Rechunk the built image with chunkah before anything is pushed:
+      # re-split the rootfs into content-based layers grouped by package,
+      # so removed-package bytes stop shipping and unchanged packages land
+      # in identical layers across builds. Pruning /sysroot makes the
+      # published image a plain bootc image (bootc >= 1.1 required to
+      # deploy). Local podman builds skip this step and stay OSTree-based.
+      # See docs/rechunking.md for the mechanics and measured effect.
       - name: Rechunk image with chunkah
         env:
           IMAGE: ${{ steps.tags.outputs.image }}

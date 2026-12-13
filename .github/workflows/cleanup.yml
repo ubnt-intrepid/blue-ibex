@@ -1,23 +1,12 @@
 # Prune superseded image versions from GHCR so the package keeps a
-# bounded, rollback-capable history instead of growing by two versions per
-# build (each publish orphans the previous `latest` as an untagged version
-# and adds a `sha256-*.sig` signature version next to it).
-#
-# Retention (the rollback floor, see docs/ci.md):
-# - `latest` and its signature are never touched (exclude-tags).
-# - The 4 newest untagged versions (former `latest` builds) survive, so a
-#   known-good older build stays pullable by digest.
-# - The 4 newest immutable-tagged versions (`YYYYMMDD` / short-sha tags
-#   from manual build runs) survive as explicit rollback pins.
-# - Everything younger than 14 days is kept regardless of the counts.
-# - Signature versions are deleted together with their image;
-#   delete-orphaned-images also sweeps signatures whose image is already
-#   gone.
+# bounded, rollback-capable history (each publish orphans the previous
+# `latest` as an untagged version and adds a `sha256-*.sig` signature
+# version next to it). Retention — the rollback floor — is recorded in
+# docs/ci.md.
 #
 # Deleting versions needs more than the push permission: the repository
-# must hold the Admin role on the package (package page → Package
-# settings → Manage Actions access — one-time setup, cf. docs/ci.md).
-# Until that is granted, run this workflow with the dry-run input.
+# must hold the Admin role on the package. Until that one-time grant
+# exists, run this workflow with the dry-run input.
 #
 # The schedule is offset from the Monday 10:05 UTC build (which may run up
 # to 90 minutes) so the package is never touched mid-publish. Weekly is

@@ -158,7 +158,7 @@ the service and PAM wiring into the image so a fresh deployment is ready:
   (to be validated in a container build — it edits `/etc/pam.d`, which
   bootc merges onto the host);
 - optionally add `policycoreutils-python-utils` to
-  `build_files/packages-common.txt` so future AVC investigations do not
+  `build_files/packages.txt` so future AVC investigations do not
   require a rebuild.
 
 Per-user steps (create + relabel) stay host-side either way, and the
