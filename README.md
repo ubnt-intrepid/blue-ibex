@@ -151,6 +151,12 @@ and the CI-vs-local format comparison are in
 [docs/rechunking.md](docs/rechunking.md)). The GHCR package is public, so
 hosts need no registry login.
 
+Superseded versions do not pile up forever: a separate weekly workflow
+prunes old images from the registry while keeping the newest few builds
+(and everything younger than two weeks) as rollback targets — the
+retention rules and one-time package setup are in
+[docs/ci.md](docs/ci.md).
+
 Runners are `x86_64`; build on the architecture you will boot. CI mechanics
 — the actions lockfile, allowlist policy, one-time registry setup — are
 recorded in [docs/ci.md](docs/ci.md); signing internals and the shipped
