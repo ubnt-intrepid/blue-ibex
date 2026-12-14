@@ -1,0 +1,17 @@
+# Console keymap: JP 106 with Caps Lock rebound to Control, matching the
+# ctrl:nocaps option used by the desktop (sway config.d/10-keyboard.conf,
+# X11 xorg.conf.d/00-keyboard.conf) so the TTY and the session type alike.
+# Selected from /etc/vconsole.conf via the bare name (KEYMAP=jp106-nocaps);
+# override per host by pointing that file elsewhere.
+#
+# This file lives next to kbd-misc's jp106.map.gz on purpose. loadkeys
+# resolves `include` against the exact filename in the including file's
+# directory (bare names are searched only in the include-fragment dirs and
+# never resolve), so the include below must carry the .gz suffix and the
+# map must sit in the same directory as the layout it derives from. The
+# bare-name lookup in vconsole.conf reaches this directory the same way it
+# finds jp106 itself, and a future kbd-misc relocation breaks
+# `loadkeys -b jp106-nocaps` (the AGENTS.md verification) loudly instead
+# of silently reverting the TTY to the default layout.
+include "jp106.map.gz"
+keycode 58 = Control

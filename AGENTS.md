@@ -101,8 +101,17 @@ ls -l /usr/share/fonts/moralerspace-argon-hw/
 find /usr/share/fonts -type d -exec touch -d @0 {} +
 env HOME=/tmp/fresh fc-list | grep -i moralerspace
 cat /etc/greetd/config.toml
+# Regression check for tuigreet's remember cache (see
+# usr/lib/tmpfiles.d/tuigreet.conf): the rule must create the directory
+# greetd-owned in a plain container too.
+systemd-tmpfiles --create /usr/lib/tmpfiles.d/tuigreet.conf
+ls -ld /var/cache/tuigreet
 cat /etc/vconsole.conf
-ls -l /usr/local/share/kbd/keymaps/
+# Regression check: the custom TTY keymap must actually load. Its include
+# directive resolves against kbd-misc's jp106.map.gz in the same
+# directory, so a kbd data relocation fails here loudly instead of the
+# console silently reverting to the default layout.
+loadkeys -b jp106-nocaps >/dev/null && echo keymap-ok
 cat /etc/gtk-3.0/settings.ini
 cat /etc/dconf/db/local.d/00-theme
 ls -l /etc/dconf/db/local   # compiled by `dconf update` during the build

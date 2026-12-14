@@ -46,6 +46,11 @@ xorg-x11-server-Xwayland
 
 # Hardware and system integration
 bolt
+# Console data referenced by /etc/vconsole.conf: the legacy jp106 map
+# (and include fragments) our custom keymap builds on, plus the eurlatgr
+# font. The base image ships it; pinned so a base change cannot silently
+# revert the TTY to the default layout and font.
+kbd-misc
 plymouth-system-theme
 tuned-ppd
 tuned-switcher
