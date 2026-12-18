@@ -8,7 +8,7 @@ lockfile, the one-time registry setup, and runner constraints.
 
 | Trigger | Behaviour |
 |---|---|
-| Push to `main` | Build and push the moving `:latest` tag |
+| Push to `main` | Build and push the moving `:latest` tag to both registries |
 | `workflow_dispatch` | Same, plus immutable `:YYYYMMDD` / `:<sha>` tags (default branch only) |
 | Pull request | Build and rechunk only; nothing is pushed or signed |
 | Schedule | Weekly, Monday 10:05 UTC — rebuilds against the pinned base tag (`fedora-bootc:45`) so point updates keep flowing |
@@ -16,8 +16,10 @@ lockfile, the one-time registry setup, and runner constraints.
 A `concurrency` group per ref cancels superseded PR builds but never a run
 from the default branch while it is pushing or signing.
 
-The workflow pushes with the repository's `GITHUB_TOKEN` and signs with
-the `SIGNING_SECRET` secret (see [signing.md](signing.md)).
+The workflow pushes to GHCR with the repository's `GITHUB_TOKEN`, to
+quay.io with the `QUAY_USERNAME` / `QUAY_TOKEN` robot credentials, and
+signs both registries' identical digest with the `SIGNING_SECRET` secret
+(see [signing.md](signing.md)).
 
 ## Runner
 
@@ -58,7 +60,30 @@ separately: package page → **Package settings** → **Danger Zone** →
 **Manage access**. After that, `bootc switch` and `bootc upgrade` work
 without registry logins.
 
+## Quay repository (one-time setup, already done)
+
+The same build also publishes to `quay.io/ubnt-intrepid/blue-ibex` under
+the personal user namespace. The repository was created explicitly and
+made public before the first push (a push-created repository defaults to
+private), and CI authenticates with a robot account: `QUAY_USERNAME` is
+the `<namespace>+<robot>` username and `QUAY_TOKEN` its token, both
+stored as repository Actions secrets (fork PRs never see secrets, and
+the steps that read them run only from the default branch).
+
+The push step asserts both registries received the identical digest, so
+a registry silently converting the manifest fails the build instead of
+breaking host verification downstream.
+
+Cleanup: hosted quay.io ships with auto-pruning disabled (verified via
+the instance's feature flags), so the quay repository keeps an unbounded
+— but storage-free — history for now. The rollback floor lives on GHCR,
+whose cleanup is unchanged; a first-party quay API pruning workflow is a
+possible follow-up if the tag list ever gets noisy.
+
 ## Image cleanup
+
+This prunes the GHCR package only; the quay repository is deliberately
+unmanaged (see [Quay repository](#quay-repository-one-time-setup-already-done)).
 
 Every publish orphans the previous `latest` as an untagged version and
 adds a `sha256-<digest>.sig` signature version next to it, so the package
