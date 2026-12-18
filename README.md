@@ -42,11 +42,13 @@ cosign.pub                 # signature verification key shipped in the image
 docs/                      # deep dives — see the index below
 ```
 
-Images are published under a single tag set: `:latest` moves with every
-build; `:YYYYMMDD` / `:<sha>` immutable tags are added on manual workflow
-runs. The `:sway` tag of the earlier per-profile layout is retired and
-superseded by `:latest` — selecting a window manager is a login-time
-choice, not a deployment-time one.
+Every build is published to two public registries —
+`ghcr.io/ubnt-intrepid/blue-ibex` and `quay.io/ubnt-intrepid/blue-ibex` —
+with an identical digest, under a single tag set: `:latest` moves with
+every build; `:YYYYMMDD` / `:<sha>` immutable tags are added on manual
+workflow runs. The `:sway` tag of the earlier per-profile layout is
+retired and superseded by `:latest` — selecting a window manager is a
+login-time choice, not a deployment-time one.
 
 ## Deploying to a host
 
@@ -54,15 +56,18 @@ choice, not a deployment-time one.
 > entry is kept automatically.
 
 The published image is a **plain** bootc image, so the host needs `bootc`
-1.1 or later (every Fedora Atomic release since F41). The GHCR package
-is public, so hosts need no registry login. CI rebuilds weekly against
-the pinned Fedora release tag, so hosts pick up Fedora point updates
-(kernel, firmware, security fixes) with `bootc upgrade` without manual
-pushes; Fedora release bumps are a one-line `FROM` tag change (see
+1.1 or later (every Fedora Atomic release since F41). Both publishing
+registries are public, so hosts need no registry login; pull from
+whichever you prefer. CI rebuilds weekly against the pinned Fedora
+release tag, so hosts pick up Fedora point updates (kernel, firmware,
+security fixes) with `bootc upgrade` without manual pushes; Fedora
+release bumps are a one-line `FROM` tag change (see
 [AGENTS.md](AGENTS.md)).
 
 ```bash
 sudo bootc switch ghcr.io/ubnt-intrepid/blue-ibex:latest
+# or the identical image from quay.io:
+# sudo bootc switch quay.io/ubnt-intrepid/blue-ibex:latest
 sudo systemctl reboot
 ```
 
@@ -87,7 +92,7 @@ Details: [docs/signing.md](docs/signing.md).
 | [AGENTS.md](AGENTS.md) | How to change the image: packages, config, window managers, local verification builds, emergency deploys |
 | [docs/rechunking.md](docs/rechunking.md) | Why every CI build rechunks, and the published image format |
 | [docs/signing.md](docs/signing.md) | Cosign signing and the enforcement policy shipped in the image |
-| [docs/ci.md](docs/ci.md) | Build workflow mechanics, the actions lockfile, GHCR cleanup |
+| [docs/ci.md](docs/ci.md) | Build workflow mechanics, the actions lockfile, registry setup, image cleanup |
 | [docs/theming.md](docs/theming.md) | Theme mechanism per toolkit and the user-level override for each |
 | [docs/japanese-input.md](docs/japanese-input.md) | fcitx5/SKK setup, including the one-time step for existing users |
 | [docs/homed.md](docs/homed.md) | Creating interactive users with systemd-homed (day-2 host operation) |

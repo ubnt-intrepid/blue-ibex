@@ -12,13 +12,19 @@ on:
     - cron: "05 10 * * 1"  # Every Monday at 10:05 UTC
 
 # Pull requests build without pushing. Pushes publish only from the default
-# branch. Scheduled runs rebuild weekly so the moving tags keep tracking the
-# pinned base tag's Fedora point updates without a manual push.
+# branch, and every publish goes to both registries listed below; the push
+# step asserts both received the identical digest before signing. Scheduled
+# runs rebuild weekly so the moving tags keep tracking the pinned base
+# tag's Fedora point updates without a manual push.
 
 env:
-  IMAGE_REGISTRY: ghcr.io
-  IMAGE_OWNER: ${{ github.repository_owner }}
   IMAGE_NAME: blue-ibex
+  # Publishing registries: every build is pushed to both, with the push
+  # step asserting an identical digest before signing. Literals, so the
+  # names stay in plain sight next to the scopes shipped in
+  # system_files/etc/containers/policy.json and registries.d/blue-ibex.yaml.
+  GHCR_IMAGE: ghcr.io/ubnt-intrepid/blue-ibex
+  QUAY_IMAGE: quay.io/ubnt-intrepid/blue-ibex
   # Keep in sync with the Containerfile FROM line: this is where CI reads the
   # base image's version label from (and warms the layer cache for the build).
   BASE_IMAGE: quay.io/fedora/fedora-bootc:45
@@ -71,7 +77,6 @@ jobs:
         id: tags
         run: |
           set -euo pipefail
-          image="${IMAGE_REGISTRY}/${IMAGE_OWNER,,}/${IMAGE_NAME}"
           tags=("latest")
 
           # Immutable tags are opt-in via workflow_dispatch to avoid creating a
@@ -80,7 +85,6 @@ jobs:
             tags+=("$(date -u +%Y%m%d)" "${GITHUB_SHA::12}")
           fi
 
-          printf 'image=%s\n' "${image}" >> "${GITHUB_OUTPUT}"
           printf 'tags=%s\n' "${tags[*]}" >> "${GITHUB_OUTPUT}"
 
       # fedora-bootc's os-release has no OSTREE_VERSION (only VERSION_ID), so
@@ -112,15 +116,34 @@ jobs:
             --username "${GITHUB_ACTOR}" \
             --password-stdin
 
+      # The quay credentials are a robot account (QUAY_USERNAME is the
+      # "<namespace>+<robot>" form) with push permission on the repository;
+      # see docs/ci.md for the one-time setup.
+      - name: Log in to quay.io
+        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          QUAY_ROBOT: ${{ secrets.QUAY_USERNAME }}
+          QUAY_TOKEN: ${{ secrets.QUAY_TOKEN }}
+        run: |
+          if [[ -z "${QUAY_ROBOT}" || -z "${QUAY_TOKEN}" ]]; then
+            echo "::error::QUAY_USERNAME / QUAY_TOKEN secrets are not set; cannot publish to quay.io." >&2
+            exit 1
+          fi
+          echo "${QUAY_TOKEN}" | sudo podman login quay.io \
+            --username "${QUAY_ROBOT}" \
+            --password-stdin
+
+      # The build needs one local name to build and rechunk under; the
+      # rechunk step below tags the result for both registries, so which
+      # name is chosen here is arbitrary.
       - name: Build image
         env:
-          IMAGE: ${{ steps.tags.outputs.image }}
           TAGS: ${{ steps.tags.outputs.tags }}
         run: |
           set -euo pipefail
           args=()
           for tag in ${TAGS}; do
-            args+=(-t "${IMAGE}:${tag}")
+            args+=(-t "${GHCR_IMAGE}:${tag}")
           done
 
           sudo podman build \
@@ -139,13 +162,12 @@ jobs:
       # See docs/rechunking.md for the mechanics and measured effect.
       - name: Rechunk image with chunkah
         env:
-          IMAGE: ${{ steps.tags.outputs.image }}
           TAGS: ${{ steps.tags.outputs.tags }}
         run: |
           set -euo pipefail
 
           first_tag="${TAGS%% *}"
-          src="${IMAGE}:${first_tag}"
+          src="${GHCR_IMAGE}:${first_tag}"
           # Prefer /mnt: it has more free space than the root disk.
           workdir="$(mktemp -d /mnt/chunkah.XXXXXX 2>/dev/null || mktemp -d)"
 
@@ -170,35 +192,52 @@ jobs:
           # does not have disk for both images at once.
           names=()
           for tag in ${TAGS}; do
-            names+=("${IMAGE}:${tag}")
+            names+=("${GHCR_IMAGE}:${tag}")
           done
           sudo podman rmi "${names[@]}"
 
-          sudo skopeo copy "oci:${workdir}/out" "containers-storage:${IMAGE}:rechunked"
-          for tag in ${TAGS}; do
-            sudo podman tag "${IMAGE}:rechunked" "${IMAGE}:${tag}"
+          sudo skopeo copy "oci:${workdir}/out" "containers-storage:${GHCR_IMAGE}:rechunked"
+          # One rechunked image, two registries: tag both names so the push
+          # step can publish the identical digest to each.
+          for image in ${GHCR_IMAGE} ${QUAY_IMAGE}; do
+            for tag in ${TAGS}; do
+              sudo podman tag "${GHCR_IMAGE}:rechunked" "${image}:${tag}"
+            done
           done
-          sudo podman rmi "${IMAGE}:rechunked"
+          sudo podman rmi "${GHCR_IMAGE}:rechunked"
 
           # chunkah runs as real root under sudo, so the OCI output it
           # wrote into the runner-owned workdir is root-owned too.
           sudo rm -rf "${workdir}"
           df -h /
 
+      # Pushing both registries and comparing the reported digests guards
+      # against one of them silently converting the manifest: hosts verify
+      # whatever each registry actually serves, so sign only when the two
+      # agree.
       - name: Push image
         id: push
         if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         env:
-          IMAGE: ${{ steps.tags.outputs.image }}
           TAGS: ${{ steps.tags.outputs.tags }}
         run: |
           set -euo pipefail
 
-          for tag in ${TAGS}; do
-            sudo podman push --digestfile /tmp/image-digest "${IMAGE}:${tag}"
+          digest=""
+
+          for image in ${GHCR_IMAGE} ${QUAY_IMAGE}; do
+            for tag in ${TAGS}; do
+              sudo podman push --digestfile /tmp/image-digest "${image}:${tag}"
+            done
+
+            image_digest="$(sudo cat /tmp/image-digest)"
+            if [[ -n "${digest}" && "${image_digest}" != "${digest}" ]]; then
+              echo "::error::Digest mismatch across registries: ${image} served ${image_digest}, expected ${digest}." >&2
+              exit 1
+            fi
+            digest="${image_digest}"
           done
 
-          digest="$(sudo cat /tmp/image-digest)"
           printf 'digest=%s\n' "${digest}" >> "${GITHUB_OUTPUT}"
 
       # Key-based signing. See docs/signing.md for setup and enforcement.
@@ -212,47 +251,60 @@ jobs:
         if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          QUAY_ROBOT: ${{ secrets.QUAY_USERNAME }}
+          QUAY_TOKEN: ${{ secrets.QUAY_TOKEN }}
           COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
           COSIGN_PASSWORD: ""
-          IMAGE: ${{ steps.tags.outputs.image }}
           DIGEST: ${{ steps.push.outputs.digest }}
         run: |
           set -euo pipefail
 
           if [[ -z "${COSIGN_PRIVATE_KEY}" ]]; then
-            echo "::error::SIGNING_SECRET is not set; cannot sign ${IMAGE}@${DIGEST}."
+            echo "::error::SIGNING_SECRET is not set; cannot sign ${GHCR_IMAGE}@${DIGEST} or ${QUAY_IMAGE}@${DIGEST}."
             exit 1
           fi
 
           echo "${GHCR_TOKEN}" | cosign login ghcr.io \
             --username "${GITHUB_ACTOR}" \
             --password-stdin
+          echo "${QUAY_TOKEN}" | cosign login quay.io \
+            --username "${QUAY_ROBOT}" \
+            --password-stdin
+
+          if [[ ! -f cosign.pub ]]; then
+            echo "::warning::cosign.pub is not present; skipping signature verification."
+          fi
 
           # Keep the legacy bundle format so containers/image clients
           # (bootc hosts, rpm-ostree) can consume the signature
           # (containers/container-libs#388, coreos/rpm-ostree#5509).
-          cosign sign --yes \
-            --new-bundle-format=false \
-            --use-signing-config=false \
-            --key env://COSIGN_PRIVATE_KEY \
-            "${IMAGE}@${DIGEST}"
+          # The digest is identical on both registries, but each registry
+          # stores its own sha256-<digest>.sig attachment, so sign each
+          # reference separately with the same key.
+          for image in ${GHCR_IMAGE} ${QUAY_IMAGE}; do
+            cosign sign --yes \
+              --new-bundle-format=false \
+              --use-signing-config=false \
+              --key env://COSIGN_PRIVATE_KEY \
+              "${image}@${DIGEST}"
 
-          if [[ -f cosign.pub ]]; then
-            cosign verify --key cosign.pub "${IMAGE}@${DIGEST}"
-          else
-            echo "::warning::cosign.pub is not present; skipping signature verification."
-          fi
+            if [[ -f cosign.pub ]]; then
+              cosign verify --key cosign.pub "${image}@${DIGEST}"
+            fi
+          done
 
       - name: Write summary
         env:
-          IMAGE: ${{ steps.tags.outputs.image }}
           TAGS: ${{ steps.tags.outputs.tags }}
           DIGEST: ${{ steps.push.outputs.digest }}
         run: |
           {
             echo "## Built ${IMAGE_NAME}"
             echo ""
-            echo "Image: \`${IMAGE}\`"
+            echo "Images (identical digest):"
+            echo ""
+            echo "- \`${GHCR_IMAGE}\`"
+            echo "- \`${QUAY_IMAGE}\`"
             echo ""
             echo "Tags: \`${TAGS}\`"
             if [[ -n "${DIGEST}" ]]; then
