@@ -12,6 +12,12 @@ pamu2fcfg
 yubikey-manager
 pam_oo7
 fprintd-pam
+# The same YubiKeys' other interfaces: opensc (PIV/smartcard), the OpenPGP
+# agent (gnupg2-scdaemon) and challenge-response (pam_yubico). The uBlue
+# base carried these; fedora-bootc does not, so they are plain pins now.
+opensc
+gnupg2-scdaemon
+pam_yubico
 
 # Login manager
 greetd
@@ -19,9 +25,9 @@ tuigreet
 # SELinux tools the tuigreet cache fixer calls at boot (see
 # usr/libexec/blue-ibex/tuigreet-cache-label): semanage applies the
 # fcontext and matchpathcon makes the unit idempotent; restorecon ships
-# in the base image's policycoreutils either way. The base image has
-# these too, but dropping them would break --remember at runtime, not
-# the build, so pin them like kbd-misc.
+# in the base image's policycoreutils either way. fedora-bootc ships
+# libselinux-utils but not the python-utils, so this pin is load-bearing:
+# dropping it would break --remember at runtime, not the build.
 policycoreutils-python-utils
 libselinux-utils
 
@@ -35,10 +41,42 @@ fcitx5-configtool
 fcitx5-gtk
 fcitx5-qt
 google-noto-sans-cjk-fonts
+# Japanese locale data (ja_JP.UTF-8 messages and formats). fedora-bootc
+# ships only glibc-minimal-langpack; the uBlue base carried
+# glibc-all-langpacks. A single langpack covers this image's needs.
+glibc-langpack-ja
+# Emoji coverage: fedora-bootc ships no emoji font (only adwaita
+# sans/mono), so the shell (waybar, foot, dunst) would render blank
+# boxes without one.
+google-noto-color-emoji-fonts
 
 # Graphics drivers
 mesa-dri-drivers
 mesa-vulkan-drivers
+
+# Audio. fedora-bootc has no audio stack at all; the uBlue base carried
+# the full PipeWire setup. pavucontrol and blueman pull most of these in
+# transitively, but the session needs the daemons themselves, so pin them
+# like the input stack above.
+pipewire
+wireplumber
+pipewire-pulseaudio
+pipewire-alsa
+# UCM topology configs for non-HDA audio paths (e.g. AMD ACP microphones);
+# the uBlue base carried this, so keep it for on-board mic parity.
+alsa-ucm
+
+# Wi-Fi. fedora-bootc ships no wireless userspace: no NetworkManager wifi
+# plugin, no supplicant, no regulatory database. The host radio (Realtek
+# RTL8852BE) is covered by the stock rtw89_8852be driver and by
+# realtek-firmware, which the base already ships.
+NetworkManager-wifi
+wpa_supplicant
+wireless-regdb
+
+# Flatpak. Browsers and other GUI applications come from Flathub (see
+# README); the uBlue base shipped flatpak, fedora-bootc does not.
+flatpak
 
 # Wayland and desktop integration
 libnotify
@@ -62,6 +100,20 @@ kbd-misc
 plymouth-system-theme
 tuned-ppd
 tuned-switcher
+# Extra kernel driver set the uBlue base shipped; the stock kernel plus
+# kernel-modules alone do not cover every laptop peripheral.
+kernel-modules-extra
+# zram swap: the base ships zram-generator but no default configuration,
+# and without it the machine has no swap at all.
+zram-generator-defaults
+# Userspace OOM policy (systemd-oomd itself ships in the base and is
+# preset-enabled there; this package carries the desktop defaults for it).
+systemd-oomd-defaults
+# Per-user resource slices for graphical sessions; preset-enabled.
+uresourced
+# Firewall. The uBlue base enabled firewalld and the deployed host runs
+# it, so keep the machine's network exposure unchanged. Preset-enabled.
+firewalld
 
 # GTK/Qt theme: Breeze Dark.
 # breeze-gtk-gtk3/gtk4 pull breeze-gtk-common (theme assets) with them;
@@ -84,14 +136,13 @@ curl
 unzip
 
 # build.sh regenerates the fontconfig caches after the last font-changing
-# step. The base image ships fontconfig transitively, but build.sh calls
-# fc-cache, so pin it like curl and unzip above.
+# step. fedora-bootc ships no fontconfig (it has no GUI stack at all), so
+# this pin is load-bearing for the build itself: build.sh calls fc-cache.
 fontconfig
 
 # Interactive shell tools.
-# fzf ships in the base image as a weak dependency of `just`. Pinning it
-# here marks it as a user tool so it survives the packages-remove.txt
-# transaction that drops `just` (and, in this image, ujust with it).
+# fzf was a weak dependency of `just` in the uBlue base; fedora-bootc
+# ships neither, so this pin is what keeps it present as a user tool.
 fzf
 
 # Login shell and dotfile management. Per-user choices (making zsh the
@@ -106,6 +157,14 @@ git
 
 # ripgrep pairs with the already-pinned fzf for interactive searching.
 ripgrep
+
+# Selected utilities kept from the uBlue base defaults: process and
+# terminal helpers, drive health, and device listing (lsusb/lspci).
+htop
+tmux
+smartmontools
+usbutils
+pciutils
 
 # Container tooling; podman itself ships in the base image.
 podman-compose

@@ -5,10 +5,22 @@ COPY system_files /system_files
 # image to pair with the shipped signature enforcement policy.
 COPY cosign.pub /cosign.pub
 
-FROM ghcr.io/ublue-os/base-main:latest
+# Official Fedora bootc base, pinned to a Fedora major release. Rebuilds
+# track that release's point updates (new kernels, firmware, security
+# fixes); bump the major only after the new Fedora release goes GA — until
+# then its tag tracks rawhide composes. See AGENTS.md ("Rebase onto a new
+# base") for the release procedure.
+FROM quay.io/fedora/fedora-bootc:45
+
+# Version of the base image (e.g. "45.20261217.0"). CI extracts it from the
+# base image's org.opencontainers.image.version label and passes it via
+# --build-arg so build.sh can stamp a dated version into os-release; the
+# fedora-bootc os-release itself carries only VERSION_ID. Empty for local
+# builds: build.sh then falls back to os-release.
+ARG BASE_VERSION=""
 
 LABEL org.opencontainers.image.title="blue-ibex" \
-      org.opencontainers.image.description="Personal Universal Blue bootc image (Sway desktop, session selected at login)" \
+      org.opencontainers.image.description="Personal bootc image on the official Fedora base (Sway desktop, session selected at login)" \
       org.opencontainers.image.source="https://github.com/ubnt-intrepid/blue-ibex"
 
 # Cache mounts speed up repeat local builds; the tmpfs keeps build-time
@@ -17,6 +29,6 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=cache,dst=/var/cache \
     --mount=type=cache,dst=/var/log \
     --mount=type=tmpfs,dst=/tmp \
-    /ctx/build_files/build.sh
+    env BASE_VERSION="${BASE_VERSION}" /ctx/build_files/build.sh
 
 RUN bootc container lint

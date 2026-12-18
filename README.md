@@ -1,15 +1,15 @@
 # blue-ibex
 
-A personal [Universal Blue](https://universal-blue.org/) / bootc OS image,
-built with GitHub Actions and deployed to the host with `bootc`.
+A personal bootc OS image, built with GitHub Actions and deployed to the
+host with `bootc`.
 
-The image is a thin customization layer on top of
-`ghcr.io/ublue-os/base-main:latest` (Fedora + Universal Blue defaults, no
-desktop environment): the whole OS is defined in this repository instead
-of being tweaked on the machine by hand. Sway is the window manager
-shipped today; the greeter offers a login-time session menu, so more
-window managers can be added to the same image rather than built as
-separate variants.
+The image is a thin customization layer on top of the official Fedora
+bootc base (`quay.io/fedora/fedora-bootc:45` — kernel, boot chain,
+NetworkManager, podman, no desktop environment): the whole OS is defined
+in this repository instead of being tweaked on the machine by hand. Sway
+is the window manager shipped today; the greeter offers a login-time
+session menu, so more window managers can be added to the same image
+rather than built as separate variants.
 
 ## What this image changes
 
@@ -25,7 +25,7 @@ separate variants.
 | User tools | `zsh`, `chezmoi`, `git`, `ripgrep`, `podman-compose`, minimal GUI helpers |
 | OS identity | `os-release` rebranded so GRUB/BLS shows `blue-ibex <version>` |
 | Signature enforcement | cosign key and a scoped policy shipped in the image; unsigned updates rejected ([docs](docs/signing.md)) |
-| Base trimming | unused base-image packages dropped: ujust, Firefox RPMs, the ibus stack, VM guest agents |
+| Base trimming | fedora-bootc's server/cloud baggage dropped: qemu-user-static, clevis, kdump, sssd domain backends, cloud agents; uBlue-era removals (ujust, Firefox RPMs, ibus, guest agents) kept as self-skipping no-ops |
 
 The authoritative details for each row live with the code: the package
 lists, `build_files/build.sh`, and the header comments of the files in
@@ -34,7 +34,7 @@ lists, `build_files/build.sh`, and the header comments of the files in
 ## Repository layout
 
 ```text
-Containerfile              # build entrypoint: FROM base-main, runs build.sh
+Containerfile              # build entrypoint: FROM fedora-bootc:<major>, runs build.sh
 build_files/               # build.sh, packages.txt, packages-remove.txt
 system_files/              # copied over package defaults, by absolute path
 .github/workflows/         # build, registry cleanup, lockfile verification
@@ -56,8 +56,10 @@ choice, not a deployment-time one.
 The published image is a **plain** bootc image, so the host needs `bootc`
 1.1 or later (every Fedora Atomic release since F41). The GHCR package
 is public, so hosts need no registry login. CI rebuilds weekly against
-the moving base image, so hosts pick up Fedora updates with
-`bootc upgrade` without manual pushes.
+the pinned Fedora release tag, so hosts pick up Fedora point updates
+(kernel, firmware, security fixes) with `bootc upgrade` without manual
+pushes; Fedora release bumps are a one-line `FROM` tag change (see
+[AGENTS.md](AGENTS.md)).
 
 ```bash
 sudo bootc switch ghcr.io/ubnt-intrepid/blue-ibex:latest

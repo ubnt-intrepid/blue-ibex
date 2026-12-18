@@ -11,7 +11,7 @@ lockfile, the one-time registry setup, and runner constraints.
 | Push to `main` | Build and push the moving `:latest` tag |
 | `workflow_dispatch` | Same, plus immutable `:YYYYMMDD` / `:<sha>` tags (default branch only) |
 | Pull request | Build and rechunk only; nothing is pushed or signed |
-| Schedule | Weekly, Monday 10:05 UTC — rebuilds against the moving `base-main:latest` |
+| Schedule | Weekly, Monday 10:05 UTC — rebuilds against the pinned base tag (`fedora-bootc:45`) so point updates keep flowing |
 
 A `concurrency` group per ref cancels superseded PR builds but never a run
 from the default branch while it is pushing or signing.

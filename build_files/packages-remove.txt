@@ -1,25 +1,31 @@
-# Packages removed from the base image (ublue-os base-main) after install.
+# Packages removed from the base image (fedora-bootc) after install.
 # One package per line. Blank lines and # comments are ignored.
 #
-# The base image ships these for Universal Blue's default audience. This
-# image does not use them: removal keeps the image lean and stops daemons
+# fedora-bootc is assembled for server, cloud and VM use cases; this image
+# is a bare-metal desktop. Removal keeps the image lean and stops daemons
 # that would otherwise run on every boot.
 #
 # Entries are checked against the rpmdb at build time; a name the base
-# image no longer ships is skipped instead of failing the build.
+# image no longer ships is skipped instead of failing the build. The
+# entries below that target the retired uBlue base (just/ujust, browser
+# RPMs, ibus, guest agents) are kept on purpose: they document intent and
+# become silent no-ops on fedora-bootc.
 
-# ujust integration. Nothing in this repo uses just/ujust.
+# ujust integration. Nothing in this repo uses just/ujust. (uBlue base
+# only; no-op on fedora-bootc.)
 just
 ublue-os-just
 # Recommended only by ublue-os-just; nothing else needs it.
 powerstat
 
 # Browser RPMs. Browsers come from Flatpak instead (Brave, Chrome).
+# (uBlue base only; no-op on fedora-bootc.)
 firefox
 firefox-langpacks
 mozilla-filesystem
 
 # ibus input stack. fcitx5-skk is the only input method in this image.
+# (uBlue base only; no-op on fedora-bootc.)
 ibus
 ibus-anthy
 ibus-anthy-python
@@ -49,7 +55,8 @@ python3-rapidfuzz
 setxkbmap
 
 # Guest agents. This image runs on bare metal; none of the hypervisors
-# apply (VMware, VirtualBox, Hyper-V, QEMU, SPICE).
+# apply (VMware, VirtualBox, Hyper-V, QEMU, SPICE). (uBlue base only;
+# no-op on fedora-bootc.)
 open-vm-tools
 open-vm-tools-desktop
 qemu-guest-agent
@@ -61,3 +68,90 @@ hypervkvpd
 hypervvssd
 spice-vdagent
 spice-webdavd
+
+# --- fedora-bootc server/cloud baggage ---
+
+# QEMU user-mode emulation for every architecture: several hundred MB of
+# static binaries no desktop needs. Each subpackage owns its own binaries,
+# so every arch must be named.
+qemu-user-static
+qemu-user-static-alpha
+qemu-user-static-arm
+qemu-user-static-hexagon
+qemu-user-static-hppa
+qemu-user-static-loongarch64
+qemu-user-static-m68k
+qemu-user-static-microblaze
+qemu-user-static-mips
+qemu-user-static-or1k
+qemu-user-static-ppc
+qemu-user-static-riscv
+qemu-user-static-s390x
+qemu-user-static-sh4
+qemu-user-static-sparc
+qemu-user-static-x86
+qemu-user-static-xtensa
+
+# Network-bound disk unlocking (Clevis/Jose). LUKS on this host uses a
+# passphrase; there is no TPM/PIN automation to support.
+clevis
+clevis-dracut
+clevis-luks
+clevis-pin-tpm2
+clevis-systemd
+jose
+libjose
+libluksmeta
+luksmeta
+
+# Crash dump capture. A desktop does not collect kernel crash dumps.
+kdump-utils
+kexec-tools
+makedumpfile
+
+# Enterprise domain integration (FreeIPA / AD / LDAP). This is a personal,
+# single-user machine. sssd-common stays: nothing here requires the
+# remote backends, and the local stack is small.
+sssd-ad
+sssd-common-pac
+sssd-ipa
+sssd-krb5
+sssd-ldap
+libipa_hbac
+adcli
+adcli-selinux
+realmd
+
+# Cloud provisioning and agents.
+WALinuxAgent-udev
+NetworkManager-cloud-setup
+cloud-utils-growpart
+
+# Legacy iptables service units (firewalld uses the nftables backend) and
+# traffic shaping.
+iptables-services
+iptables-utils
+iproute-tc
+
+# Server tuning daemons with no desktop benefit; the host has been
+# running without both since before the migration.
+irqbalance
+stalld
+
+# Server console login hints (issue/motd generation).
+console-login-helper-messages
+console-login-helper-messages-issuegen
+console-login-helper-messages-profile
+
+# Initramfs features the host boots without: network-enabled and squashfs
+# initramfs. The uBlue-based deployments never shipped them either.
+dracut-network
+dracut-squash
+
+# Misc server utilities.
+socat
+sg3_utils
+sg3_utils-libs
+NetworkManager-tui
+polkit-pkla-compat
+wcurl

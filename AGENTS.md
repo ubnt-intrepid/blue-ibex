@@ -54,9 +54,13 @@ change, verify it locally, and what CI does with the result.
 - **Enable a service**: add `systemctl enable <unit>` to
   `build_files/build.sh` (see the `greetd` example at the end).
 - **Rebase onto a new base**: change the `FROM` line in the
-  `Containerfile`. The image tracks the moving `base-main:latest`, so a
-  rebuild picks up whatever Fedora/ublue version is current; pin a tag
-  or digest there for reproducible builds.
+  `Containerfile`, and keep the `BASE_IMAGE` env in
+  `.github/workflows/build.yml` in sync (CI reads the base's version
+  label from it). The tag is pinned to a Fedora major release
+  (`quay.io/fedora/fedora-bootc:45`), so rebuilds track that release's
+  point updates; bump the major only after the new Fedora release goes
+  GA — until then its tag tracks rawhide composes. A major bump crosses a
+  Fedora release boundary, so build locally and verify before pushing.
 - **Add another window manager** (same image, no variant):
   1. Append its packages to `build_files/packages.txt`.
   2. Ship its config under `system_files/`.
@@ -122,6 +126,14 @@ cat /etc/dconf/db/local.d/00-theme
 ls -l /etc/dconf/db/local   # compiled by `dconf update` during the build
 cat /etc/sway/config.d/20-appearance.conf
 cat /etc/xdg/foot/foot.ini
+# Migration sanity (fedora-bootc base): the desktop essentials the old
+# uBlue base used to carry are explicit pins now, and the new base's
+# server/cloud baggage is gone.
+rpm -q flatpak pipewire wireplumber pipewire-pulseaudio NetworkManager-wifi wpa_supplicant
+rpm -q kernel-modules-extra glibc-langpack-ja google-noto-color-emoji-fonts zram-generator-defaults
+systemctl is-enabled firewalld
+systemctl is-enabled bootc-fetch-apply-updates.timer   # -> disabled: updates stay manual
+rpm -q qemu-user-static clevis kdump-utils realmd      # -> all "not installed"
 ```
 
 SELinux only engages on a booted system — the container above loads no
