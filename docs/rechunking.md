@@ -43,10 +43,12 @@ The result is a **plain** (non-OSTree) bootc image:
   since F41).
 - `rpm-ostree` can consume it too, at least on current Fedora Atomic
   releases: this project's host was originally deployed with
-  `rpm-ostree rebase` onto the rechunked image and has been staging
-  weekly rebuilds through `rpm-ostreed-automatic` since. The earlier
-  claim that `rpm-ostree` cannot import the plain format was wrong;
-  `bootc` remains the canonical deployment path.
+  `rpm-ostree rebase` onto the rechunked image. The earlier claim that
+  `rpm-ostree` cannot import the plain format was wrong; `bootc` remains
+  the canonical deployment path. Updates on this host are manual
+  (`bootc upgrade` on demand — the fedora-bootc preset that would enable
+  `bootc-fetch-apply-updates.timer` is disabled in `build.sh` on purpose,
+  and `rpm-ostreed-automatic` was never enabled on this host either).
 
 Rechunking runs on every trigger, including pull requests where nothing is
 pushed. It costs extra build time and disk; that is why the build job
@@ -54,10 +56,13 @@ timeout is 90 minutes.
 
 ## Measured effect
 
-Against `base-main` 45.20261206: the layered build is
-3.27 GB on the wire (261 layers, 6.75 GB unpacked); the rechunked image is
-2.36 GB across 128 layers — about 28% less to pull on every update,
-before counting the smaller per-package deltas between builds.
+Against `fedora-bootc` 45.20261217: the layered build is 1.75 GB on the
+wire (67 layers, 4.17 GB unpacked); the rechunked image is 1.60 GB across
+128 layers. The wire-size saving is modest (~9%) — the official base is
+already lean and chunk-split — but the per-package content-addressed
+layers are what keep weekly upgrades fetching only the packages that
+actually changed. For scale, the same recipe on the retired `base-main`
+45.20261206 was 3.27 GB layered / 2.36 GB rechunked.
 
 ## Not enabled today
 

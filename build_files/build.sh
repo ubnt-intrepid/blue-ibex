@@ -45,8 +45,9 @@ install_packages_from() {
         # Pin the pre-existing ones as user-installed. Without this,
         # dependency cleanup during the removal step below could sweep a
         # recipe package that the base image happened to ship as a
-        # dependency of something we remove (e.g. fzf, a weak dependency
-        # of `just`). User-installed packages are never auto-removed.
+        # dependency of something we remove (in the retired uBlue base,
+        # fzf was such a case: a weak dependency of `just`). User-installed
+        # packages are never auto-removed.
         for pkg in "${preinstalled[@]}"; do
             dnf5 mark -y user "${pkg}" >/dev/null 2>&1 \
                 || echo "Note: ${pkg} already user-installed or not markable"
@@ -196,13 +197,23 @@ install -Dm644 "${REPO_ROOT}/cosign.pub" /etc/pki/containers/blue-ibex.pub
 # (Forty Five)"), so replace it with the image name. The window manager is a
 # login-time choice, so no variant/profile suffix is claimed. Keep ID=fedora:
 # changing it affects dnf and GRUB's EFI directory.
+#
+# The version string: CI passes the base image's version label (e.g.
+# "45.20261217.0") as BASE_VERSION, because fedora-bootc's os-release has no
+# OSTREE_VERSION — only VERSION_ID. Local builds without the build arg fall
+# back to OSTREE_VERSION (the old ostree bases carried it) and then to
+# VERSION_ID, so the menu title degrades to "blue-ibex 45" instead of
+# failing the build.
 rebrand_os_release() {
     local image_name="blue-ibex"
     local os_version
 
-    os_version="$(. /usr/lib/os-release && printf '%s' "${OSTREE_VERSION:-${VERSION_ID:-}}")"
+    os_version="${BASE_VERSION:-}"
     if [[ -z "${os_version}" ]]; then
-        echo "Could not determine OS version from /usr/lib/os-release" >&2
+        os_version="$(. /usr/lib/os-release && printf '%s' "${OSTREE_VERSION:-${VERSION_ID:-}}")"
+    fi
+    if [[ -z "${os_version}" ]]; then
+        echo "Could not determine OS version (BASE_VERSION unset and os-release carries none)" >&2
         exit 1
     fi
 
@@ -238,3 +249,10 @@ systemctl enable greetd.service
 # unit's header comment explains why the image cannot ship it directly.
 systemctl enable blue-ibex-tuigreet-cache.service
 systemctl set-default graphical.target
+
+# Keep updates manual on deployed hosts. fedora-bootc's presets enable
+# bootc-fetch-apply-updates.timer (weekly fetch+apply); this host updates
+# on demand with `bootc upgrade`, matching the pre-migration behavior
+# (rpm-ostreed-automatic was never enabled here either). Delete this line
+# to go back to automatic weekly staging.
+systemctl disable bootc-fetch-apply-updates.timer
