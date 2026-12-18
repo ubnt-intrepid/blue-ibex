@@ -16,6 +16,14 @@ fprintd-pam
 # Login manager
 greetd
 tuigreet
+# SELinux tools the tuigreet cache fixer calls at boot (see
+# usr/libexec/blue-ibex/tuigreet-cache-label): semanage applies the
+# fcontext and matchpathcon makes the unit idempotent; restorecon ships
+# in the base image's policycoreutils either way. The base image has
+# these too, but dropping them would break --remember at runtime, not
+# the build, so pin them like kbd-misc.
+policycoreutils-python-utils
+libselinux-utils
 
 # Japanese input
 # fcitx5-autostart is intentionally not used: its /etc/profile.d script

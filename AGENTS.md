@@ -106,6 +106,11 @@ cat /etc/greetd/config.toml
 # greetd-owned in a plain container too.
 systemd-tmpfiles --create /usr/lib/tmpfiles.d/tuigreet.conf
 ls -ld /var/cache/tuigreet
+# The remember cache also needs a boot-time SELinux relabel (see
+# blue-ibex-tuigreet-cache.service); the container loads no policy, so
+# only assert the unit is enabled and its tools present here.
+rpm -q policycoreutils-python-utils libselinux-utils
+systemctl is-enabled blue-ibex-tuigreet-cache.service
 cat /etc/vconsole.conf
 # Regression check: the custom TTY keymap must actually load. Its include
 # directive resolves against kbd-misc's jp106.map.gz in the same
@@ -117,6 +122,16 @@ cat /etc/dconf/db/local.d/00-theme
 ls -l /etc/dconf/db/local   # compiled by `dconf update` during the build
 cat /etc/sway/config.d/20-appearance.conf
 cat /etc/xdg/foot/foot.ini
+```
+
+SELinux only engages on a booted system — the container above loads no
+policy — so finish the tuigreet cache checks on the host:
+
+```bash
+systemctl status blue-ibex-tuigreet-cache.service   # ran, exit 0
+matchpathcon /var/cache/tuigreet                    # -> xdm_var_lib_t
+# after one login through the greeter, the remembered state exists:
+ls -lZ /var/cache/tuigreet/                        # lastuser, xdm_var_lib_t
 ```
 
 A local build differs from CI output in format: CI rechunks and prunes

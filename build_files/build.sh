@@ -234,4 +234,7 @@ rebrand_os_release
 # Boot into the graphical session; greetd's configuration decides
 # which session command is offered at login.
 systemctl enable greetd.service
+# Make tuigreet's cache writable for the confined greeter at boot; the
+# unit's header comment explains why the image cannot ship it directly.
+systemctl enable blue-ibex-tuigreet-cache.service
 systemctl set-default graphical.target

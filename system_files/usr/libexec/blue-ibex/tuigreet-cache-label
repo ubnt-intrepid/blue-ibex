@@ -1,0 +1,35 @@
+#!/bin/sh
+# tuigreet persists the --remember/--remember-session state configured in
+# /etc/greetd/config.toml under /var/cache/tuigreet, hard-coded, and
+# swallows every write error. greetd and its greeter run in the confined
+# SELinux domain xdm_t (Fedora's policy maps greetd onto the
+# display-manager policy), which cannot write the var_t label a fresh
+# /var/cache/tuigreet inherits — and the denial is dontaudit'd, so the
+# journal stays quiet and the remembered state silently never persists.
+#
+# Fedora's policy already labels the other display managers' caches
+# (/var/cache/gdm, /var/cache/mdm, /var/cache/lightdm) with the
+# xdm-writable xdm_var_lib_t; it just ships no rule for tuigreet. SELinux
+# policy state lives in /var/lib/selinux, which a bootc image cannot
+# bake, so blue-ibex-tuigreet-cache.service runs this at boot instead.
+#
+# Idempotent: matchpathcon resolves the *policy* label for a path
+# without touching the disk, so once the rule is in place (or a future
+# Fedora release adds it upstream) only the restorecon no-op below runs.
+
+set -eu
+
+cache_dir=/var/cache/tuigreet
+fcontext='/var/cache/tuigreet(/.*)?'
+
+if ! matchpathcon "${cache_dir}" | grep -q 'xdm_var_lib_t'; then
+    # -a fails when a rule for the path already exists; -m then replaces
+    # it, which is what a greeter that can write its cache requires.
+    semanage fcontext -a -t xdm_var_lib_t "${fcontext}" 2>/dev/null \
+        || semanage fcontext -m -t xdm_var_lib_t "${fcontext}"
+fi
+
+# Relabel whatever tmpfiles created earlier in this boot (on a first
+# boot the directory exists here, still var_t); a no-op once labels
+# match. Ownership stays greetd's from usr/lib/tmpfiles.d/tuigreet.conf.
+restorecon -R "${cache_dir}" 2>/dev/null || true

@@ -11,7 +11,9 @@ vt = 1
 # --remember-session reuse the last username and session — tuigreet
 # caches them under /var/cache/tuigreet, which
 # usr/lib/tmpfiles.d/tuigreet.conf creates for it (the Fedora package
-# does not, and tuigreet drops the state silently without it). The
+# does not, and tuigreet drops the state silently without it) and
+# blue-ibex-tuigreet-cache.service relabels xdm_var_lib_t, without
+# which SELinux blocks the confined greeter's write just as silently. The
 # packaged sway.desktop runs start-sway, Fedora's wrapper that imports
 # environment.d (theming, fcitx5 vars) before exec-ing sway.
 #
