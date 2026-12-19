@@ -22,7 +22,7 @@ rather than built as separate variants.
 | Theming | Breeze Dark for applications, Ayu Mirage for the compositor shell ([docs](docs/theming.md)) |
 | Keyboard | `jp106` with Caps Lock remapped to Control, console and X11/Wayland alike |
 | Security keys | `pam-u2f` and `yubikey-manager` for FIDO2/U2F login |
-| User tools | `zsh`, `chezmoi`, `git`, `ripgrep`, `podman-compose`, minimal GUI helpers |
+| User tools | `zsh`, `chezmoi`, `git`, `ripgrep`, `podman-compose`, TUI management tools (nmtui, lazygit, podman-tui, gdu…), minimal GUI helpers |
 | OS identity | `os-release` rebranded so GRUB/BLS shows `blue-ibex <version>` |
 | Signature enforcement | cosign key and a scoped policy shipped in the image; unsigned updates rejected ([docs](docs/signing.md)) |
 | Base trimming | fedora-bootc's server/cloud baggage dropped: qemu-user-static, clevis, kdump, sssd domain backends, cloud agents; uBlue-era removals (ujust, Firefox RPMs, ibus, guest agents) kept as self-skipping no-ops |

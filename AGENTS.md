@@ -95,6 +95,7 @@ podman run --rm -it localhost/blue-ibex:latest bash
 
 # inside the container:
 rpm -q sway greetd tuigreet fcitx5 fcitx5-skk zsh chezmoi git nautilus
+rpm -q NetworkManager-tui podman-tui lazygit gdu pamixer nload iftop nvtop   # curated TUI management set
 rpm -q breeze-gtk-gtk3 breeze-gtk-gtk4 breeze-cursor-theme papirus-icon-theme qt6ct
 rpm -q fontawesome-7-free-fonts
 ls -l /usr/share/fonts/moralerspace-argon-hw/

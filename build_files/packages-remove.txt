@@ -148,10 +148,11 @@ console-login-helper-messages-profile
 dracut-network
 dracut-squash
 
-# Misc server utilities.
+# Misc server utilities. NetworkManager-tui is deliberately not removed
+# here: packages.txt pins it as the console-side network editor (nmtui),
+# pairing with network-manager-applet/nm-connection-editor.
 socat
 sg3_utils
 sg3_utils-libs
-NetworkManager-tui
 polkit-pkla-compat
 wcurl

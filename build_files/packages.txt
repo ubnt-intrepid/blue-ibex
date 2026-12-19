@@ -166,6 +166,25 @@ smartmontools
 usbutils
 pciutils
 
+# TUI management tools, curated so every management task that has a GUI
+# helper in this image also has a console-side counterpart: nmtui (Wi-Fi
+# and connection editing) pairs with network-manager-applet and
+# nm-connection-editor, pamixer with pavucontrol (Sway volume keybinds),
+# podman-tui with the podman stack behind podman-compose, and lazygit
+# with the git CLI the chezmoi workflow already requires. The rest fill
+# gaps with no shipped counterpart: gdu (interactive disk-usage analysis),
+# nload/iftop (per-interface and per-connection traffic), nvtop (GPU
+# monitoring). nvtop rode the uBlue base — pre-migration deployments
+# still carry it — so this pin keeps it across the base switch.
+NetworkManager-tui
+pamixer
+podman-tui
+lazygit
+gdu
+nload
+iftop
+nvtop
+
 # Container tooling; podman itself ships in the base image.
 podman-compose
 
