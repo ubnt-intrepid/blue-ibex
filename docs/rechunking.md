@@ -37,6 +37,17 @@ so the Actions allowlist and `actions.lock` are unaffected) with:
 - the image config/labels (including `containers.bootc`) preserved via
   `--config`
 
+After the chunkah run, the step rewrites the OCI layout to drop the
+per-layer `org.chunkah.*` annotations chunkah writes. They are
+informational — component and stability scores for layer analysis —
+and GHCR strips them on ingest anyway; publishing annotation-free
+bytes keeps both registries serving one identical digest (quay stores
+pushes byte-exactly, so annotated manifests made the two digests
+diverge and failed the push step's assert on 2026-12-19). The rewrite
+is a few lines of `jq` in the workflow: recompute the manifest blob's
+digest after `del(.layers[].annotations)`, swap the blob, and update
+`index.json` accordingly.
+
 The result is a **plain** (non-OSTree) bootc image:
 
 - It deploys with `bootc` 1.1 and later (every Fedora Atomic release

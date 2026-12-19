@@ -188,6 +188,33 @@ jobs:
               --label ostree.final-diffid- \
               --output "oci:${workdir}/out"
 
+          # chunkah stamps every layer descriptor with informational
+          # org.chunkah.* annotations. GHCR drops those fields on
+          # ingest and stores its own re-serialized manifest, which then
+          # no longer matches quay's byte-exact copy and fails the
+          # identical-digest assert in the push step (the 2026-12-19
+          # build died exactly there). Strip them from the OCI layout
+          # before anything leaves the runner, so both registries
+          # receive the same annotation-free bytes — GHCR was dropping
+          # them anyway. chunkah's output files are root-owned, hence
+          # the sudo on every write.
+          for digest in $(jq -r '.manifests[].digest' "${workdir}/out/index.json"); do
+            hex="${digest#sha256:}"
+            blob="${workdir}/out/blobs/sha256/${hex}"
+            new_hex="$(jq -c 'del(.layers[]?.annotations)' "${blob}" | sha256sum | awk '{print $1}')"
+            if [[ "${new_hex}" == "${hex}" ]]; then
+              continue
+            fi
+            jq -c 'del(.layers[]?.annotations)' "${blob}" | sudo tee "${workdir}/out/blobs/sha256/${new_hex}" > /dev/null
+            sudo rm -f "${blob}"
+            new_size="$(stat -c '%s' "${workdir}/out/blobs/sha256/${new_hex}")"
+            jq --arg old "${digest}" --arg new "sha256:${new_hex}" --argjson size "${new_size}" \
+              '(.manifests[] | select(.digest == $old)) |= (.digest = $new | .size = $size)' \
+              "${workdir}/out/index.json" | sudo tee "${workdir}/out/index.json.tmp" > /dev/null
+            sudo mv "${workdir}/out/index.json.tmp" "${workdir}/out/index.json"
+            echo "Stripped layer annotations: ${digest} -> sha256:${new_hex}"
+          done
+
           # Drop the original build before importing the result; the runner
           # does not have disk for both images at once.
           names=()
