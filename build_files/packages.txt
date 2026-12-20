@@ -41,10 +41,14 @@ fcitx5-configtool
 fcitx5-gtk
 fcitx5-qt
 google-noto-sans-cjk-fonts
-# Japanese locale data (ja_JP.UTF-8 messages and formats). fedora-bootc
-# ships only glibc-minimal-langpack; the uBlue base carried
-# glibc-all-langpacks. A single langpack covers this image's needs.
+# Locale data. fedora-bootc ships only glibc-minimal-langpack; the uBlue
+# base carried glibc-all-langpacks. ja_JP.UTF-8 is the working locale for
+# the desktop, but hosts switched over from an anaconda install keep
+# LANG=en_US.UTF-8 in /etc/locale.conf, and without en_US.utf8 present
+# setlocale() fails process-wide (foot: "invalid locale, falling back to
+# 'C-UTF-8'"). Ship both langpacks so either locale.conf choice works.
 glibc-langpack-ja
+glibc-langpack-en
 # Emoji coverage: fedora-bootc ships no emoji font (only adwaita
 # sans/mono), so the shell (waybar, foot, dunst) would render blank
 # boxes without one.

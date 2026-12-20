@@ -131,7 +131,7 @@ cat /etc/xdg/foot/foot.ini
 # uBlue base used to carry are explicit pins now, and the new base's
 # server/cloud baggage is gone.
 rpm -q flatpak pipewire wireplumber pipewire-pulseaudio NetworkManager-wifi wpa_supplicant
-rpm -q kernel-modules-extra glibc-langpack-ja google-noto-color-emoji-fonts zram-generator-defaults
+rpm -q kernel-modules-extra glibc-langpack-ja glibc-langpack-en google-noto-color-emoji-fonts zram-generator-defaults
 systemctl is-enabled firewalld
 systemctl is-enabled bootc-fetch-apply-updates.timer   # -> disabled: updates stay manual
 rpm -q qemu-user-static clevis kdump-utils realmd      # -> all "not installed"
