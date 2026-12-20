@@ -28,8 +28,6 @@ env:
   # Keep in sync with the Containerfile FROM line: this is where CI reads the
   # base image's version label from (and warms the layer cache for the build).
   BASE_IMAGE: quay.io/fedora/fedora-bootc:45
-  # Pinned chunkah image used to rechunk the build before publishing.
-  CHUNKAH_IMAGE: quay.io/coreos/chunkah:v0.7.1
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -41,8 +39,8 @@ jobs:
   build:
     name: Build image
     runs-on: ubuntu-26.04
-    # Rechunking with chunkah adds a noticeable chunk of build time.
-    timeout-minutes: 90
+    # Generous ceiling: the dnf transaction is the slow part of the build.
+    timeout-minutes: 60
     permissions:
       contents: read
       packages: write
@@ -133,17 +131,19 @@ jobs:
             --username "${QUAY_ROBOT}" \
             --password-stdin
 
-      # The build needs one local name to build and rechunk under; the
-      # rechunk step below tags the result for both registries, so which
-      # name is chosen here is arbitrary.
+      # The build output is the published image: nothing stands between
+      # build and push, so tag both registries here and the push step
+      # below publishes the identical digest to each.
       - name: Build image
         env:
           TAGS: ${{ steps.tags.outputs.tags }}
         run: |
           set -euo pipefail
           args=()
-          for tag in ${TAGS}; do
-            args+=(-t "${GHCR_IMAGE}:${tag}")
+          for image in ${GHCR_IMAGE} ${QUAY_IMAGE}; do
+            for tag in ${TAGS}; do
+              args+=(-t "${image}:${tag}")
+            done
           done
 
           sudo podman build \
@@ -152,91 +152,6 @@ jobs:
             "${args[@]}" \
             --file Containerfile \
             .
-
-      # Rechunk the built image with chunkah before anything is pushed:
-      # re-split the rootfs into content-based layers grouped by package,
-      # so removed-package bytes stop shipping and unchanged packages land
-      # in identical layers across builds. Pruning /sysroot makes the
-      # published image a plain bootc image (bootc >= 1.1 required to
-      # deploy). Local podman builds skip this step and stay OSTree-based.
-      # See docs/rechunking.md for the mechanics and measured effect.
-      - name: Rechunk image with chunkah
-        env:
-          TAGS: ${{ steps.tags.outputs.tags }}
-        run: |
-          set -euo pipefail
-
-          first_tag="${TAGS%% *}"
-          src="${GHCR_IMAGE}:${first_tag}"
-          # Prefer /mnt: it has more free space than the root disk.
-          workdir="$(mktemp -d /mnt/chunkah.XXXXXX 2>/dev/null || mktemp -d)"
-
-          # Preserve the image config/labels (including containers.bootc)
-          # minus the OSTree commit metadata a plain image must not claim.
-          sudo podman inspect "${src}" > "${workdir}/config.json"
-
-          sudo podman run --rm \
-            --mount=type=image,src="${src}",destination=/chunkah \
-            --volume "${workdir}:${workdir}:Z" \
-            "${CHUNKAH_IMAGE}" \
-            build \
-              --compressed \
-              --config "${workdir}/config.json" \
-              --prune /sysroot/ \
-              --max-layers 128 \
-              --label ostree.commit- \
-              --label ostree.final-diffid- \
-              --output "oci:${workdir}/out"
-
-          # chunkah stamps every layer descriptor with informational
-          # org.chunkah.* annotations. GHCR drops those fields on
-          # ingest and stores its own re-serialized manifest, which then
-          # no longer matches quay's byte-exact copy and fails the
-          # identical-digest assert in the push step (the 2026-12-19
-          # build died exactly there). Strip them from the OCI layout
-          # before anything leaves the runner, so both registries
-          # receive the same annotation-free bytes — GHCR was dropping
-          # them anyway. chunkah's output files are root-owned, hence
-          # the sudo on every write.
-          for digest in $(jq -r '.manifests[].digest' "${workdir}/out/index.json"); do
-            hex="${digest#sha256:}"
-            blob="${workdir}/out/blobs/sha256/${hex}"
-            new_hex="$(jq -c 'del(.layers[]?.annotations)' "${blob}" | sha256sum | awk '{print $1}')"
-            if [[ "${new_hex}" == "${hex}" ]]; then
-              continue
-            fi
-            jq -c 'del(.layers[]?.annotations)' "${blob}" | sudo tee "${workdir}/out/blobs/sha256/${new_hex}" > /dev/null
-            sudo rm -f "${blob}"
-            new_size="$(stat -c '%s' "${workdir}/out/blobs/sha256/${new_hex}")"
-            jq --arg old "${digest}" --arg new "sha256:${new_hex}" --argjson size "${new_size}" \
-              '(.manifests[] | select(.digest == $old)) |= (.digest = $new | .size = $size)' \
-              "${workdir}/out/index.json" | sudo tee "${workdir}/out/index.json.tmp" > /dev/null
-            sudo mv "${workdir}/out/index.json.tmp" "${workdir}/out/index.json"
-            echo "Stripped layer annotations: ${digest} -> sha256:${new_hex}"
-          done
-
-          # Drop the original build before importing the result; the runner
-          # does not have disk for both images at once.
-          names=()
-          for tag in ${TAGS}; do
-            names+=("${GHCR_IMAGE}:${tag}")
-          done
-          sudo podman rmi "${names[@]}"
-
-          sudo skopeo copy "oci:${workdir}/out" "containers-storage:${GHCR_IMAGE}:rechunked"
-          # One rechunked image, two registries: tag both names so the push
-          # step can publish the identical digest to each.
-          for image in ${GHCR_IMAGE} ${QUAY_IMAGE}; do
-            for tag in ${TAGS}; do
-              sudo podman tag "${GHCR_IMAGE}:rechunked" "${image}:${tag}"
-            done
-          done
-          sudo podman rmi "${GHCR_IMAGE}:rechunked"
-
-          # chunkah runs as real root under sudo, so the OCI output it
-          # wrote into the runner-owned workdir is root-owned too.
-          sudo rm -rf "${workdir}"
-          df -h /
 
       # Pushing both registries and comparing the reported digests guards
       # against one of them silently converting the manifest: hosts verify

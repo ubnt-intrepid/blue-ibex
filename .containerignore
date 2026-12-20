@@ -4,7 +4,6 @@
 docs
 _build_*
 _build-*/**
-*_chunkah_*
 *_rpm-ostree_*
 output
 cosign.key

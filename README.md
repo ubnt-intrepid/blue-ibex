@@ -90,7 +90,6 @@ Details: [docs/signing.md](docs/signing.md).
 | Document | Covers |
 |---|---|
 | [AGENTS.md](AGENTS.md) | How to change the image: packages, config, window managers, local verification builds, emergency deploys |
-| [docs/rechunking.md](docs/rechunking.md) | Why every CI build rechunks, and the published image format |
 | [docs/signing.md](docs/signing.md) | Cosign signing and the enforcement policy shipped in the image |
 | [docs/ci.md](docs/ci.md) | Build workflow mechanics, the actions lockfile, registry setup, image cleanup |
 | [docs/theming.md](docs/theming.md) | Theme mechanism per toolkit and the user-level override for each |

@@ -10,7 +10,7 @@ lockfile, the one-time registry setup, and runner constraints.
 |---|---|
 | Push to `main` | Build and push the moving `:latest` tag to both registries |
 | `workflow_dispatch` | Same, plus immutable `:YYYYMMDD` / `:<sha>` tags (default branch only) |
-| Pull request | Build and rechunk only; nothing is pushed or signed |
+| Pull request | Build only; nothing is pushed or signed |
 | Schedule | Weekly, Monday 10:05 UTC — rebuilds against the pinned base tag (`fedora-bootc:45`) so point updates keep flowing |
 
 A `concurrency` group per ref cancels superseded PR builds but never a run
@@ -48,9 +48,6 @@ extension.
   the same pull request.
 - After editing a `uses:` line by hand, run `gh actions-lock` and commit
   the regenerated lockfile together with the workflow change.
-
-chunkah runs as a pinned container image, not a GitHub Action, so it
-bypasses the allowlist/lockfile machinery by design.
 
 ## GHCR package (one-time setup, already done)
 

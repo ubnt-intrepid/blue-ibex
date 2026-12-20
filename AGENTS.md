@@ -9,9 +9,9 @@ change, verify it locally, and what CI does with the result.
 
 - CI (`.github/workflows/build.yml`) is the canonical build path; local
   builds exist for verification only.
-- Pull requests build and rechunk but push and sign nothing. Pushes to
-  `main` and the weekly schedule build, rechunk, publish, and sign;
-  hosts pick the result up with `bootc upgrade`.
+- Pull requests build but push and sign nothing. Pushes to `main` and
+  the weekly schedule build, publish, and sign; hosts pick the result
+  up with `bootc upgrade`.
 - Runners are `x86_64`; build on the architecture you will boot.
 
 ## Repository map
@@ -150,12 +150,12 @@ matchpathcon /var/cache/tuigreet                    # -> xdm_var_lib_t
 ls -lZ /var/cache/tuigreet/                        # lastuser, xdm_var_lib_t
 ```
 
-A local build differs from CI output in format: CI rechunks and prunes
-`/sysroot`, producing a plain bootc image that no longer ships the
-bytes of packages removed from the base; a local build keeps the base
-image's OSTree layering (rpm-ostree-compatible, but those bytes keep
-shipping). Both deploy and update fine via `bootc` —
-[docs/rechunking.md](docs/rechunking.md).
+CI output is format-identical to a local build: the base image's
+OSTree layering, deployable with `bootc` and consumable by
+`rpm-ostree`. The bytes of packages removed from the base ship again
+in the base's layers, but the removal list is deliberately thin
+(~13 MB) since the qemu-user-static family is kept for cross-arch
+container dev.
 
 ## Emergency deploy without registry access
 
