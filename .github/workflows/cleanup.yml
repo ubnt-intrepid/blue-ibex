@@ -1,28 +1,15 @@
-# Prune superseded images from both publishing registries so the package
-# keeps a bounded, rollback-capable history (each publish orphans the
-# previous `latest` and adds a `sha256-<digest>.sig` signature next to
-# it). Retention — the rollback floor — is recorded in docs/ci.md.
+# Prune superseded images from GHCR so the package keeps a bounded,
+# rollback-capable history (each publish orphans the previous `latest`
+# and adds a `sha256-<digest>.sig` signature next to it). Retention —
+# the rollback floor — is recorded in docs/ci.md.
 #
-# One job per registry, independent by design (a failure on one
-# registry must not block the other's pruning):
-#
-#   cleanup       GHCR via dataaxiom/ghcr-cleanup-action. Deleting
-#                 versions needs more than the push permission: the
-#                 repository must hold the Admin role on the package.
-#                 Until that one-time grant exists, run this workflow
-#                 with the dry-run input.
-#   quay-cleanup  quay.io via first-party shell against its REST API
-#                 (no `uses:` line, so the actions lockfile stays
-#                 untouched); tag deletion is covered by the push
-#                 robot's existing write permission. quay's own garbage
-#                 collector already removes superseded manifests and
-#                 their signature tags, so this job only bounds the
-#                 active tag list: immutable pins from manual runs,
-#                 and signature tags orphaned before collection
-#                 catches up.
+# GHCR is pruned via dataaxiom/ghcr-cleanup-action. Deleting versions
+# needs more than the push permission: the repository must hold the
+# Admin role on the package. Until that one-time grant exists, run
+# this workflow with the dry-run input.
 #
 # The schedule is offset from the Monday 10:05 UTC build (which may run
-# up to 90 minutes) so neither registry is touched mid-publish. Weekly
+# up to 60 minutes) so the registry is not touched mid-publish. Weekly
 # is also the cadence the action's manifest cache needs to stay warm.
 
 name: Clean up old images
@@ -40,13 +27,7 @@ on:
 permissions:
   packages: write
 
-env:
-  # Registry pruned by the quay job below; a literal like the build
-  # workflow's registry names, so it stays in plain sight.
-  QUAY_IMAGE: quay.io/ubnt-intrepid/blue-ibex
-
-# Neither pruning job is safe to run twice in parallel against its
-# registry.
+# The pruning job is not safe to run twice in parallel.
 concurrency:
   group: image-cleanup
 
@@ -74,113 +55,3 @@ jobs:
           delete-orphaned-images: true
           # Manual runs default to a dry run; the weekly schedule deletes.
           dry-run: ${{ inputs.dry_run == true }}
-
-  quay-cleanup:
-    name: Prune old quay.io tags
-    runs-on: ubuntu-slim
-    env:
-      QUAY_ROBOT: ${{ secrets.QUAY_USERNAME }}
-      QUAY_TOKEN: ${{ secrets.QUAY_TOKEN }}
-      # Same semantics as the GHCR job: manual runs default to a dry
-      # run, the weekly schedule deletes.
-      DRY_RUN: ${{ inputs.dry_run == true }}
-    steps:
-      - name: Delete superseded tags
-        run: |
-          set -euo pipefail
-
-          if [[ -z "${QUAY_ROBOT}" || -z "${QUAY_TOKEN}" ]]; then
-            echo "::error::QUAY_USERNAME / QUAY_TOKEN secrets are not set; cannot prune ${QUAY_IMAGE}." >&2
-            exit 1
-          fi
-
-          # GitHub runners ship jq, but ubuntu-slim's toolset is
-          # reduced: install it on demand instead of assuming.
-          command -v jq >/dev/null 2>&1 || { sudo apt-get update -qq; sudo apt-get install -y -qq jq; }
-
-          repo="${QUAY_IMAGE#quay.io/}"
-          api="https://quay.io/api/v1/repository/${repo}/tag"
-
-          floor=$(( $(date +%s) - 14 * 24 * 3600 ))
-          workdir="$(mktemp -d)"
-          trap 'rm -rf "${workdir}"' EXIT
-
-          # Page through the active tag list. Superseded tags — and,
-          # thanks to quay's garbage collection, their manifests and
-          # signature attachments — leave this list on their own; only
-          # the active list is ours to bound. Listing a public
-          # repository needs no authentication (only the DELETE below
-          # does), so this step can also be dry-run locally against
-          # production.
-          page=1
-          while :; do
-            curl -fsS --retry 3 \
-              "${api}/?limit=100&page=${page}&onlyActiveTags=true" \
-              > "${workdir}/page-${page}.json"
-            [[ "$(jq '.has_additional // false' "${workdir}/page-${page}.json")" == "true" ]] || break
-            page=$((page + 1))
-          done
-          jq -s '[.[] | (.tags // []) | .[]]' "${workdir}"/page-*.json > "${workdir}/tags.json"
-
-          echo "Active tags before pruning: $(jq 'length' "${workdir}/tags.json")"
-
-          # Retention, mirroring the GHCR job's numbers:
-          #   latest      never touched.
-          #   image tags  the newest 4 (YYYYMMDD / short-sha pins from
-          #               manual runs), plus anything younger than 14
-          #               days; tags sharing a kept digest are kept
-          #               together — one build may carry several pins.
-          #   sig tags    kept while the digest embedded in their name
-          #               is kept above, deleted as orphans otherwise.
-          #               quay's collector normally sweeps these once
-          #               the image is gone; deleting them here only
-          #               matters if collection lags behind the weekly
-          #               cadence.
-          jq --argjson floor "${floor}" '
-            def sig: startswith("sha256-") and endswith(".sig");
-            def sig_digest: sub("^sha256-"; "sha256:") | sub("\\.sig$"; "");
-            map(.class = (if .name == "latest" then "latest"
-                          elif (.name | sig) then "sig"
-                          else "image" end))
-            | (map(select(.class == "latest")) | max_by(.start_ts) | .manifest_digest) as $latest_digest
-            | (map(select(.class == "image")) | sort_by(.start_ts) | reverse) as $images
-            | ($images | .[0:4] | map(.manifest_digest)) as $newest4
-            | ($images | map(select(.start_ts >= $floor)) | map(.manifest_digest)) as $fresh
-            | ([$latest_digest] + $newest4 + $fresh
-               | map(select(. != null)) | unique) as $kept_digests
-            | map(.action =
-                ( if .class == "latest" then "keep"
-                  elif .class == "image" then
-                    (if (.manifest_digest | IN($kept_digests[])) then "keep" else "delete" end)
-                  else
-                    (if ((.name | sig_digest) | IN($kept_digests[])) then "keep" else "delete" end)
-                  end))
-          ' "${workdir}/tags.json" > "${workdir}/plan.json"
-
-          kept="$(jq '[.[] | select(.action == "keep")] | length' "${workdir}/plan.json")"
-          prunes="$(jq '[.[] | select(.action == "delete")] | length' "${workdir}/plan.json")"
-          echo "Plan: keep ${kept} tag(s), prune ${prunes} tag(s)."
-
-          if [[ "${prunes}" -eq 0 ]]; then
-            echo "Nothing to prune."
-            exit 0
-          fi
-
-          deletes="$(jq -r 'map(select(.action == "delete")) | sort_by(.start_ts) | .[] | .name' "${workdir}/plan.json")"
-          deleted=0
-          while IFS= read -r tag; do
-            [[ -n "${tag}" ]] || continue
-            if [[ "${DRY_RUN}" == "true" ]]; then
-              echo "DRY-RUN would delete: ${tag}"
-            else
-              curl -fsS --retry 3 -X DELETE \
-                -u "${QUAY_ROBOT}:${QUAY_TOKEN}" \
-                "${api}/${tag}" > /dev/null
-              echo "Deleted: ${tag}"
-              deleted=$((deleted + 1))
-            fi
-          done <<<"${deletes}"
-
-          if [[ "${DRY_RUN}" != "true" ]]; then
-            echo "Deleted ${deleted} tag(s)."
-          fi

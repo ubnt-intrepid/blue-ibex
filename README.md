@@ -42,23 +42,22 @@ cosign.pub                 # signature verification key shipped in the image
 docs/                      # deep dives — see the index below
 ```
 
-Every build is published to two public registries —
-`ghcr.io/ubnt-intrepid/blue-ibex` and `quay.io/ubnt-intrepid/blue-ibex` —
-with an identical digest, under a single tag set: `:latest` moves with
-every build; `:YYYYMMDD` / `:<sha>` immutable tags are added on manual
-workflow runs. The `:sway` tag of the earlier per-profile layout is
-retired and superseded by `:latest` — selecting a window manager is a
-login-time choice, not a deployment-time one.
+Every build is published to `ghcr.io/ubnt-intrepid/blue-ibex` under a
+single tag set: `:latest` moves with every build; `:YYYYMMDD` / `:<sha>`
+immutable tags are added on manual workflow runs. The `:sway` tag of
+the earlier per-profile layout is retired and superseded by `:latest` —
+selecting a window manager is a login-time choice, not a
+deployment-time one.
 
 ## Deploying to a host
 
 > These commands change the booted OS. Reboot afterwards; a rollback
 > entry is kept automatically.
 
-The published image is a **plain** bootc image, so the host needs `bootc`
-1.1 or later (every Fedora Atomic release since F41). Both publishing
-registries are public, so hosts need no registry login; pull from
-whichever you prefer. CI rebuilds weekly against the pinned Fedora
+The published image carries the base image's OSTree layering; deploy
+with `bootc` (shipped by every Fedora Atomic release since F41), and
+`rpm-ostree` can consume it too. The registry is public, so hosts need
+no registry login. CI rebuilds weekly against the pinned Fedora
 release tag, so hosts pick up Fedora point updates (kernel, firmware,
 security fixes) with `bootc upgrade` without manual pushes; Fedora
 release bumps are a one-line `FROM` tag change (see
@@ -66,8 +65,6 @@ release bumps are a one-line `FROM` tag change (see
 
 ```bash
 sudo bootc switch ghcr.io/ubnt-intrepid/blue-ibex:latest
-# or the identical image from quay.io:
-# sudo bootc switch quay.io/ubnt-intrepid/blue-ibex:latest
 sudo systemctl reboot
 ```
 

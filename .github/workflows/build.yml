@@ -12,19 +12,16 @@ on:
     - cron: "05 10 * * 1"  # Every Monday at 10:05 UTC
 
 # Pull requests build without pushing. Pushes publish only from the default
-# branch, and every publish goes to both registries listed below; the push
-# step asserts both received the identical digest before signing. Scheduled
-# runs rebuild weekly so the moving tags keep tracking the pinned base
-# tag's Fedora point updates without a manual push.
+# branch, to GHCR alone. Scheduled runs rebuild weekly so the moving tags
+# keep tracking the pinned base tag's Fedora point updates without a
+# manual push.
 
 env:
   IMAGE_NAME: blue-ibex
-  # Publishing registries: every build is pushed to both, with the push
-  # step asserting an identical digest before signing. Literals, so the
-  # names stay in plain sight next to the scopes shipped in
-  # system_files/etc/containers/policy.json and registries.d/blue-ibex.yaml.
+  # Publishing registry; a literal, so the name stays in plain sight next
+  # to the scope shipped in system_files/etc/containers/policy.json and
+  # registries.d/blue-ibex.yaml.
   GHCR_IMAGE: ghcr.io/ubnt-intrepid/blue-ibex
-  QUAY_IMAGE: quay.io/ubnt-intrepid/blue-ibex
   # Keep in sync with the Containerfile FROM line: this is where CI reads the
   # base image's version label from (and warms the layer cache for the build).
   BASE_IMAGE: quay.io/fedora/fedora-bootc:45
@@ -114,43 +111,16 @@ jobs:
             --username "${GITHUB_ACTOR}" \
             --password-stdin
 
-      # The quay credentials are a robot account (QUAY_USERNAME is the
-      # "<namespace>+<robot>" form) with push permission on the repository;
-      # see docs/ci.md for the one-time setup. Validated here and passed
-      # per-use via --dest-creds in the push step; no login state is kept,
-      # since nothing pushes to quay with podman anymore.
-      - name: Check quay credentials
-        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-        env:
-          QUAY_ROBOT: ${{ secrets.QUAY_USERNAME }}
-          QUAY_TOKEN: ${{ secrets.QUAY_TOKEN }}
-        run: |
-          if [[ -z "${QUAY_ROBOT}" || -z "${QUAY_TOKEN}" ]]; then
-            echo "::error::QUAY_USERNAME / QUAY_TOKEN secrets are not set; cannot publish to quay.io." >&2
-            exit 1
-          fi
-          # Cheap API check so a stale token fails before the build, not
-          # after it; the push step's skopeo copy re-validates per use.
-          code="$(curl -s -o /dev/null -w '%{http_code}' \
-            -u "${QUAY_ROBOT}:${QUAY_TOKEN}" https://quay.io/v2/)"
-          if [[ "${code}" != "200" ]]; then
-            echo "::error::quay.io rejected the robot credentials (HTTP ${code})." >&2
-            exit 1
-          fi
-
       # The build output is the published image: nothing stands between
-      # build and push, so tag both registries here and the push step
-      # below publishes the identical digest to each.
+      # build and push.
       - name: Build image
         env:
           TAGS: ${{ steps.tags.outputs.tags }}
         run: |
           set -euo pipefail
           args=()
-          for image in ${GHCR_IMAGE} ${QUAY_IMAGE}; do
-            for tag in ${TAGS}; do
-              args+=(-t "${image}:${tag}")
-            done
+          for tag in ${TAGS}; do
+            args+=(-t "${GHCR_IMAGE}:${tag}")
           done
 
           sudo podman build \
@@ -160,61 +130,24 @@ jobs:
             --file Containerfile \
             .
 
-      # Push once, then relay the exact bytes to the second registry.
-      # Two independent podman pushes do not give one digest: local
-      # containers-storage holds layers uncompressed, each push re-gzips
-      # them on the fly, and the encodings came out different on
-      # 2026-12-20 — identical config and identical uncompressed layer
-      # streams, yet a different digest and size for every layer. The
-      # old rechunk flow only passed because the chunkah import
-      # pre-recorded compressed digests that both pushes reused. skopeo's
-      # registry-to-registry copy streams the stored blobs untouched
-      # (--preserve-digests keeps the manifest bytes), so both registries
-      # serve one digest; the assert below compares what each registry
-      # actually serves, which is what deployed hosts verify.
+      # Push to GHCR. The registry stores uploads verbatim (checked while
+      # the dual-registry experiment still ran), so the digest the client
+      # reports is what hosts will verify and cosign signs below.
       - name: Push image
         id: push
         if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         env:
           TAGS: ${{ steps.tags.outputs.tags }}
-          QUAY_ROBOT: ${{ secrets.QUAY_USERNAME }}
-          QUAY_TOKEN: ${{ secrets.QUAY_TOKEN }}
         run: |
           set -euo pipefail
 
-          first_tag="${TAGS%% *}"
-
-          # First registry: plain podman push. Every tag points at the
-          # same image, so the digestfile is stable across the loop.
+          # Every tag points at the same image, so the digestfile is
+          # stable across the loop.
           for tag in ${TAGS}; do
             sudo podman push --digestfile /tmp/image-digest "${GHCR_IMAGE}:${tag}"
           done
-          digest="$(sudo cat /tmp/image-digest)"
 
-          # Second registry: relay the stored bytes, no re-compression.
-          # Both registries keep uploads verbatim (the 2026-12-20
-          # manifests fetched back by digest matched what the client
-          # reported), so this is a pure copy. After the first tag, the
-          # destination already holds the blobs and only the manifest
-          # repeats.
-          for tag in ${TAGS}; do
-            skopeo copy \
-              --preserve-digests \
-              --dest-creds "${QUAY_ROBOT}:${QUAY_TOKEN}" \
-              "docker://${GHCR_IMAGE}:${tag}" \
-              "docker://${QUAY_IMAGE}:${tag}"
-          done
-
-          # Assert on the served digests, not the client's word.
-          for image in ${GHCR_IMAGE} ${QUAY_IMAGE}; do
-            served="$(skopeo inspect --format '{{.Digest}}' "docker://${image}:${first_tag}")"
-            if [[ "${served}" != "${digest}" ]]; then
-              echo "::error::Digest mismatch: ${image}:${first_tag} serves ${served}, expected ${digest}." >&2
-              exit 1
-            fi
-          done
-
-          printf 'digest=%s\n' "${digest}" >> "${GITHUB_OUTPUT}"
+          printf 'digest=%s\n' "$(sudo cat /tmp/image-digest)" >> "${GITHUB_OUTPUT}"
 
       # Key-based signing. See docs/signing.md for setup and enforcement.
       - name: Install cosign
@@ -227,8 +160,6 @@ jobs:
         if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          QUAY_ROBOT: ${{ secrets.QUAY_USERNAME }}
-          QUAY_TOKEN: ${{ secrets.QUAY_TOKEN }}
           COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
           COSIGN_PASSWORD: ""
           DIGEST: ${{ steps.push.outputs.digest }}
@@ -236,15 +167,12 @@ jobs:
           set -euo pipefail
 
           if [[ -z "${COSIGN_PRIVATE_KEY}" ]]; then
-            echo "::error::SIGNING_SECRET is not set; cannot sign ${GHCR_IMAGE}@${DIGEST} or ${QUAY_IMAGE}@${DIGEST}."
+            echo "::error::SIGNING_SECRET is not set; cannot sign ${GHCR_IMAGE}@${DIGEST}."
             exit 1
           fi
 
           echo "${GHCR_TOKEN}" | cosign login ghcr.io \
             --username "${GITHUB_ACTOR}" \
-            --password-stdin
-          echo "${QUAY_TOKEN}" | cosign login quay.io \
-            --username "${QUAY_ROBOT}" \
             --password-stdin
 
           if [[ ! -f cosign.pub ]]; then
@@ -253,21 +181,18 @@ jobs:
 
           # Keep the legacy bundle format so containers/image clients
           # (bootc hosts, rpm-ostree) can consume the signature
-          # (containers/container-libs#388, coreos/rpm-ostree#5509).
-          # The digest is identical on both registries, but each registry
-          # stores its own sha256-<digest>.sig attachment, so sign each
-          # reference separately with the same key.
-          for image in ${GHCR_IMAGE} ${QUAY_IMAGE}; do
-            cosign sign --yes \
-              --new-bundle-format=false \
-              --use-signing-config=false \
-              --key env://COSIGN_PRIVATE_KEY \
-              "${image}@${DIGEST}"
+          # (containers/container-libs#388, coreos/rpm-ostree#5509). The
+          # signature is stored next to the image as a
+          # sha256-<digest>.sig attachment in the same repository.
+          cosign sign --yes \
+            --new-bundle-format=false \
+            --use-signing-config=false \
+            --key env://COSIGN_PRIVATE_KEY \
+            "${GHCR_IMAGE}@${DIGEST}"
 
-            if [[ -f cosign.pub ]]; then
-              cosign verify --key cosign.pub "${image}@${DIGEST}"
-            fi
-          done
+          if [[ -f cosign.pub ]]; then
+            cosign verify --key cosign.pub "${GHCR_IMAGE}@${DIGEST}"
+          fi
 
       - name: Write summary
         env:
@@ -277,10 +202,7 @@ jobs:
           {
             echo "## Built ${IMAGE_NAME}"
             echo ""
-            echo "Images (identical digest):"
-            echo ""
-            echo "- \`${GHCR_IMAGE}\`"
-            echo "- \`${QUAY_IMAGE}\`"
+            echo "Image: \`${GHCR_IMAGE}\`"
             echo ""
             echo "Tags: \`${TAGS}\`"
             if [[ -n "${DIGEST}" ]]; then

@@ -1,12 +1,11 @@
 # Image signing and verification
 
 Images pushed from the default branch are signed with
-[cosign](https://docs.sigstore.dev/cosign/) using a repository key. Each
-publishing registry (GHCR and quay.io) stores its own signature for the
-identical digest, signed with the same key. The verification side is
-shipped inside the image itself, so deployed hosts reject unsigned or
-wrongly-signed upgrades automatically. Pull-request builds are never
-signed or pushed.
+[cosign](https://docs.sigstore.dev/cosign/) using a repository key. The
+signature is stored next to the image in the same GHCR repository. The
+verification side is shipped inside the image itself, so deployed hosts
+reject unsigned or wrongly-signed upgrades automatically. Pull-request
+builds are never signed or pushed.
 
 ## Key setup (already done; kept for a fresh fork)
 
@@ -42,11 +41,8 @@ image that would reject its own updates.
 
 The workflow installs cosign via the pinned
 [`sigstore/cosign-installer`](https://github.com/sigstore/cosign-installer)
-action, signs the pushed image **digest** with `SIGNING_SECRET` on each
-publishing registry, then verifies both against `cosign.pub`. The two
-registries serve the identical digest (the push step asserts it), but
-signatures are stored per registry, so each reference is signed
-separately with the same key.
+action, signs the pushed image **digest** with `SIGNING_SECRET`, then
+verifies it against `cosign.pub`.
 
 Signing deliberately uses the legacy bundle format
 (`--new-bundle-format=false --use-signing-config=false`): the signatures
@@ -60,8 +56,8 @@ the stack bootc and rpm-ostree hosts use — can discover and verify
 | File | Role |
 |---|---|
 | `/etc/pki/containers/blue-ibex.pub` | cosign public key, installed from the repository's `cosign.pub` at build time |
-| `/etc/containers/registries.d/blue-ibex.yaml` | `use-sigstore-attachments: true` for both publishing registries — without this, containers/image reports "no signature exists" (a `lookaside`-style config does *not* discover cosign artifacts) |
-| `/etc/containers/policy.json` | `sigstoreSigned` + `matchRepository` scoped to `ghcr.io/ubnt-intrepid/blue-ibex` and `quay.io/ubnt-intrepid/blue-ibex`; everything else keeps the stock permissive default so unrelated podman/skopeo usage on the host is unaffected |
+| `/etc/containers/registries.d/blue-ibex.yaml` | `use-sigstore-attachments: true` for the publishing registry — without this, containers/image reports "no signature exists" (a `lookaside`-style config does *not* discover cosign artifacts) |
+| `/etc/containers/policy.json` | `sigstoreSigned` + `matchRepository` scoped to `ghcr.io/ubnt-intrepid/blue-ibex`; everything else keeps the stock permissive default so unrelated podman/skopeo usage on the host is unaffected |
 
 Behaviour on a deployed host:
 
@@ -78,7 +74,6 @@ Behaviour on a deployed host:
   ```bash
   cosign verify --key cosign.pub \
     ghcr.io/ubnt-intrepid/blue-ibex@sha256:<digest>
-  # or the identical digest: quay.io/ubnt-intrepid/blue-ibex@sha256:<digest>
   ```
 
 - If signing breaks (lost `SIGNING_SECRET`), upgrades are rejected until
