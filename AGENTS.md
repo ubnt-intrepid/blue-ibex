@@ -157,6 +157,9 @@ console login:
 ```bash
 systemctl status kmsconvt@tty1.service             # active, rendering on the panel
 journalctl -b | grep 'sent secret to oo7'         # pam_oo7 delivered the keyring secret
+# The console must render the Ayu Mirage background (#242936, not
+# black): palette=custom in kmscon.conf silently falling back to the
+# legacy palette is the failure mode to catch by eye.
 # kmscon owns the GPU while it runs: start sway with
 #   kmscon-launch-gui start-sway
 # and expect a lid-close suspend to land on swaylock (swayidle's
