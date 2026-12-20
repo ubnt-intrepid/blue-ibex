@@ -134,7 +134,10 @@ rpm -q flatpak pipewire wireplumber pipewire-pulseaudio NetworkManager-wifi wpa_
 rpm -q kernel-modules-extra glibc-langpack-ja glibc-langpack-en google-noto-color-emoji-fonts zram-generator-defaults
 systemctl is-enabled firewalld
 systemctl is-enabled bootc-fetch-apply-updates.timer   # -> disabled: updates stay manual
-rpm -q qemu-user-static clevis kdump-utils realmd      # -> all "not installed"
+rpm -q clevis kdump-utils realmd                       # -> all "not installed"
+# qemu-user-static is kept on purpose — cross-arch container dev via
+# systemd-binfmt; the note in build_files/packages-remove.txt explains.
+rpm -q qemu-user-static qemu-user-static-aarch64
 ```
 
 SELinux only engages on a booted system — the container above loads no

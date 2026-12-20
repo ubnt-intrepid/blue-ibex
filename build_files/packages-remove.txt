@@ -15,26 +15,14 @@
 # never shipped them, so they only ever printed skip lines in the build
 # log (verified against fedora-bootc 45, 2026-12).
 
-# QEMU user-mode emulation for every architecture: ~160 MB of static
-# binaries no desktop needs (rpm SIZE sum against fedora-bootc 45). Each
-# subpackage owns its own binaries, so every arch must be named.
-qemu-user-static
-qemu-user-static-alpha
-qemu-user-static-arm
-qemu-user-static-hexagon
-qemu-user-static-hppa
-qemu-user-static-loongarch64
-qemu-user-static-m68k
-qemu-user-static-microblaze
-qemu-user-static-mips
-qemu-user-static-or1k
-qemu-user-static-ppc
-qemu-user-static-riscv
-qemu-user-static-s390x
-qemu-user-static-sh4
-qemu-user-static-sparc
-qemu-user-static-x86
-qemu-user-static-xtensa
+# Deliberately NOT removed: the qemu-user-static family (~175 MB against
+# fedora-bootc 45). Nothing it ships runs as a daemon; the user-mode
+# emulators enable cross-architecture container development (podman
+# build/run --platform linux/arm64 and friends), and the boot wiring is
+# the base's own: each subpackage drops an F-flag config into
+# /usr/lib/binfmt.d, systemd-binfmt.service is pulled by sysinit.target,
+# and the binfmt_misc module ships in kernel-modules-core. The bytes are
+# the price of a working binfmt path out of the box.
 
 # Network-bound disk unlocking (Clevis/Jose). LUKS on this host uses a
 # passphrase; there is no TPM/PIN automation to support.
@@ -87,8 +75,12 @@ console-login-helper-messages
 console-login-helper-messages-issuegen
 console-login-helper-messages-profile
 
-# Initramfs features the host boots without: network-enabled and squashfs
-# initramfs. The uBlue-based deployments never shipped them either.
+# Initramfs builder modules for network-enabled and squashfs initramfs.
+# The initramfs itself is prebuilt by the base compose and ships as
+# /usr/lib/modules/<kver>/initramfs.img, so removing these does not
+# rebuild anything: boot behavior is unchanged, and the removal is
+# file-level hygiene that keeps the module trees out of the image. The
+# uBlue-based deployments never shipped them either.
 dracut-network
 dracut-squash
 

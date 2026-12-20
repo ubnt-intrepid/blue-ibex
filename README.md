@@ -25,7 +25,7 @@ rather than built as separate variants.
 | User tools | `zsh`, `chezmoi`, `git`, `ripgrep`, `podman-compose`, TUI management tools (nmtui, lazygit, podman-tui, gdu…), minimal GUI helpers |
 | OS identity | `os-release` rebranded so GRUB/BLS shows `blue-ibex <version>` |
 | Signature enforcement | cosign key and a scoped policy shipped in the image; unsigned updates rejected ([docs](docs/signing.md)) |
-| Base trimming | fedora-bootc's server/cloud baggage dropped: qemu-user-static, clevis, kdump, sssd domain backends, cloud agents |
+| Base trimming | fedora-bootc's server/cloud baggage dropped: clevis, kdump, sssd domain backends, cloud agents; qemu-user-static kept for cross-arch container dev |
 
 The authoritative details for each row live with the code: the package
 lists, `build_files/build.sh`, and the header comments of the files in
