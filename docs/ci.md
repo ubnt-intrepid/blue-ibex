@@ -69,9 +69,15 @@ the `<namespace>+<robot>` username and `QUAY_TOKEN` its token, both
 stored as repository Actions secrets (fork PRs never see secrets, and
 the steps that read them run only from the default branch).
 
-The push step asserts both registries received the identical digest, so
-a registry silently converting the manifest fails the build instead of
-breaking host verification downstream.
+The push step pushes to GHCR, relays the stored bytes to quay with
+skopeo (`--preserve-digests`, authenticated with the robot account via
+`--dest-creds`), and then asserts both registries *serve* the identical
+digest — the value deployed hosts verify. Two independent podman pushes
+would not do: containers-storage keeps layers uncompressed, every push
+re-gzips them, and the two encodings differ in practice — the
+2026-12-20 build failed exactly there (the old rechunk flow only
+survived because the chunkah import pre-recorded compressed digests
+that both pushes then reused).
 
 Cleanup: hosted quay.io ships with tag auto-pruning disabled (verified
 via the instance's feature flags), but its garbage collector still

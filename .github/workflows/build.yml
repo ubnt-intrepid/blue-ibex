@@ -116,8 +116,10 @@ jobs:
 
       # The quay credentials are a robot account (QUAY_USERNAME is the
       # "<namespace>+<robot>" form) with push permission on the repository;
-      # see docs/ci.md for the one-time setup.
-      - name: Log in to quay.io
+      # see docs/ci.md for the one-time setup. Validated here and passed
+      # per-use via --dest-creds in the push step; no login state is kept,
+      # since nothing pushes to quay with podman anymore.
+      - name: Check quay credentials
         if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         env:
           QUAY_ROBOT: ${{ secrets.QUAY_USERNAME }}
@@ -127,9 +129,14 @@ jobs:
             echo "::error::QUAY_USERNAME / QUAY_TOKEN secrets are not set; cannot publish to quay.io." >&2
             exit 1
           fi
-          echo "${QUAY_TOKEN}" | sudo podman login quay.io \
-            --username "${QUAY_ROBOT}" \
-            --password-stdin
+          # Cheap API check so a stale token fails before the build, not
+          # after it; the push step's skopeo copy re-validates per use.
+          code="$(curl -s -o /dev/null -w '%{http_code}' \
+            -u "${QUAY_ROBOT}:${QUAY_TOKEN}" https://quay.io/v2/)"
+          if [[ "${code}" != "200" ]]; then
+            echo "::error::quay.io rejected the robot credentials (HTTP ${code})." >&2
+            exit 1
+          fi
 
       # The build output is the published image: nothing stands between
       # build and push, so tag both registries here and the push step
@@ -153,31 +160,58 @@ jobs:
             --file Containerfile \
             .
 
-      # Pushing both registries and comparing the reported digests guards
-      # against one of them silently converting the manifest: hosts verify
-      # whatever each registry actually serves, so sign only when the two
-      # agree.
+      # Push once, then relay the exact bytes to the second registry.
+      # Two independent podman pushes do not give one digest: local
+      # containers-storage holds layers uncompressed, each push re-gzips
+      # them on the fly, and the encodings came out different on
+      # 2026-12-20 — identical config and identical uncompressed layer
+      # streams, yet a different digest and size for every layer. The
+      # old rechunk flow only passed because the chunkah import
+      # pre-recorded compressed digests that both pushes reused. skopeo's
+      # registry-to-registry copy streams the stored blobs untouched
+      # (--preserve-digests keeps the manifest bytes), so both registries
+      # serve one digest; the assert below compares what each registry
+      # actually serves, which is what deployed hosts verify.
       - name: Push image
         id: push
         if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         env:
           TAGS: ${{ steps.tags.outputs.tags }}
+          QUAY_ROBOT: ${{ secrets.QUAY_USERNAME }}
+          QUAY_TOKEN: ${{ secrets.QUAY_TOKEN }}
         run: |
           set -euo pipefail
 
-          digest=""
+          first_tag="${TAGS%% *}"
 
+          # First registry: plain podman push. Every tag points at the
+          # same image, so the digestfile is stable across the loop.
+          for tag in ${TAGS}; do
+            sudo podman push --digestfile /tmp/image-digest "${GHCR_IMAGE}:${tag}"
+          done
+          digest="$(sudo cat /tmp/image-digest)"
+
+          # Second registry: relay the stored bytes, no re-compression.
+          # Both registries keep uploads verbatim (the 2026-12-20
+          # manifests fetched back by digest matched what the client
+          # reported), so this is a pure copy. After the first tag, the
+          # destination already holds the blobs and only the manifest
+          # repeats.
+          for tag in ${TAGS}; do
+            skopeo copy \
+              --preserve-digests \
+              --dest-creds "${QUAY_ROBOT}:${QUAY_TOKEN}" \
+              "docker://${GHCR_IMAGE}:${tag}" \
+              "docker://${QUAY_IMAGE}:${tag}"
+          done
+
+          # Assert on the served digests, not the client's word.
           for image in ${GHCR_IMAGE} ${QUAY_IMAGE}; do
-            for tag in ${TAGS}; do
-              sudo podman push --digestfile /tmp/image-digest "${image}:${tag}"
-            done
-
-            image_digest="$(sudo cat /tmp/image-digest)"
-            if [[ -n "${digest}" && "${image_digest}" != "${digest}" ]]; then
-              echo "::error::Digest mismatch across registries: ${image} served ${image_digest}, expected ${digest}." >&2
+            served="$(skopeo inspect --format '{{.Digest}}' "docker://${image}:${first_tag}")"
+            if [[ "${served}" != "${digest}" ]]; then
+              echo "::error::Digest mismatch: ${image}:${first_tag} serves ${served}, expected ${digest}." >&2
               exit 1
             fi
-            digest="${image_digest}"
           done
 
           printf 'digest=%s\n' "${digest}" >> "${GITHUB_OUTPUT}"
