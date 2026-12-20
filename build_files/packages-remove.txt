@@ -6,74 +6,18 @@
 # that would otherwise run on every boot.
 #
 # Entries are checked against the rpmdb at build time; a name the base
-# image no longer ships is skipped instead of failing the build. The
-# entries below that target the retired uBlue base (just/ujust, browser
-# RPMs, ibus, guest agents) are kept on purpose: they document intent and
-# become silent no-ops on fedora-bootc.
+# image does not ship is skipped instead of failing the build (realmd is
+# the one such no-op today: kept with the domain stack it pairs with, in
+# case a future compose ships it).
+#
+# The retired uBlue base's entries (ujust, browser RPMs, ibus, guest
+# agents) were dropped once the fedora-bootc migration settled: that base
+# never shipped them, so they only ever printed skip lines in the build
+# log (verified against fedora-bootc 45, 2026-12).
 
-# ujust integration. Nothing in this repo uses just/ujust. (uBlue base
-# only; no-op on fedora-bootc.)
-just
-ublue-os-just
-# Recommended only by ublue-os-just; nothing else needs it.
-powerstat
-
-# Browser RPMs. Browsers come from Flatpak instead (Brave, Chrome).
-# (uBlue base only; no-op on fedora-bootc.)
-firefox
-firefox-langpacks
-mozilla-filesystem
-
-# ibus input stack. fcitx5-skk is the only input method in this image.
-# (uBlue base only; no-op on fedora-bootc.)
-ibus
-ibus-anthy
-ibus-anthy-python
-ibus-chewing
-ibus-gtk3
-ibus-gtk4
-ibus-hangul
-ibus-libpinyin
-ibus-m17n
-ibus-panel
-ibus-setup
-ibus-typing-booster
-ibus-libs
-python3-ibus
-kasumi-common
-kasumi-unicode
-# Orphaned by the removals above: the engine libraries, ibus-panel's
-# setxkbmap, and python3-rapidfuzz (dep of ibus-typing-booster).
-anthy-unicode
-libchewing
-libhangul
-libpinyin
-libpinyin-data
-m17n-db
-m17n-lib
-python3-rapidfuzz
-setxkbmap
-
-# Guest agents. This image runs on bare metal; none of the hypervisors
-# apply (VMware, VirtualBox, Hyper-V, QEMU, SPICE). (uBlue base only;
-# no-op on fedora-bootc.)
-open-vm-tools
-open-vm-tools-desktop
-qemu-guest-agent
-virtualbox-guest-additions
-hyperv-daemons
-hyperv-daemons-license
-hypervfcopyd
-hypervkvpd
-hypervvssd
-spice-vdagent
-spice-webdavd
-
-# --- fedora-bootc server/cloud baggage ---
-
-# QEMU user-mode emulation for every architecture: several hundred MB of
-# static binaries no desktop needs. Each subpackage owns its own binaries,
-# so every arch must be named.
+# QEMU user-mode emulation for every architecture: ~160 MB of static
+# binaries no desktop needs (rpm SIZE sum against fedora-bootc 45). Each
+# subpackage owns its own binaries, so every arch must be named.
 qemu-user-static
 qemu-user-static-alpha
 qemu-user-static-arm
