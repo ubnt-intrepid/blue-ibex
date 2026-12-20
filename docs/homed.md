@@ -23,8 +23,9 @@ What subvolume storage deliberately does not provide (LUKS-only features,
 accepted trade-offs):
 
 - No `homectl lock` / suspend-locking, and `pam_systemd_home`'s `suspend=`
-  would require a system-context re-authentication screen that
-  greetd/swaylock does not provide anyway, so it stays off (default).
+  would require a system-context re-authentication screen that neither
+  the console login nor swaylock provides anyway, so it stays off
+  (default).
 - No portable `.home` image, no `--disk-size` allocation, auto-grow, or
   rebalance; the subvolume shares the filesystem (btrfs qgroups could cap
   it later if ever needed).
@@ -51,10 +52,12 @@ sudo semanage fcontext -a -t user_home_t '/var/home/[^/]+\.homedir(/.*)?'
 
 Why nothing else is needed:
 
-- **greetd/tuigreet requires no extra wiring.** Fedora's greetd ships
-  `/usr/lib/pam.d/greetd`, which includes `system-auth` for all four PAM
-  stacks, so the authselect feature propagates to the graphical login
-  automatically. Do not hand-edit `/etc/pam.d/greetd`.
+- **The console login requires no extra wiring.** kmscon runs
+  `/bin/login`, whose stack includes `system-auth`, so the authselect
+  feature propagates to the console login automatically. The image ships
+  `/etc/pam.d/login` only to add the pam_oo7 keyring lines on top of the
+  distribution file (see `system_files/etc/pam.d/login`); re-sync that
+  copy when the setup package changes the original.
 - **The fcontext rules are load-bearing.** homed performs no SELinux
   labeling itself ([systemd#30580](https://github.com/systemd/systemd/issues/30580)),
   and a freshly created btrfs subvolume root (always inode 256) carries no
@@ -107,9 +110,10 @@ sudo journalctl -k --grep 'avc:.*denied' # expect only the known noise below
 
 ## Login behavior
 
-- greetd/tuigreet: username, password, then the token PIN (+ touch) for
-  the home unlock. PAM prompts render fine in tuigreet. Both TTY and
-  tuigreet logins have been verified under enforcing on this setup.
+- Console login (kmscon): username, password, then the token PIN (+
+  touch) for the home unlock. PAM prompts render fine on the kmscon
+  console. Both TTY and console logins have been verified under
+  enforcing on this setup.
 - The home is bind-mounted at `/home/$USER` on first login (`nosuid`,
   `nodev` by default) and unmounted after the last session ends.
 - Such users exist only in the userdb, not `/etc/passwd` (UID range

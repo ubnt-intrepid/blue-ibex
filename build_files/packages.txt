@@ -2,9 +2,9 @@
 # One package per line. Blank lines and # comments are ignored.
 #
 # The image ships one desktop; additional window managers (if ever added)
-# are installed here too and selected at the greetd login, not built as
-# separate image variants. Optional GUI helpers are grouped at the end so
-# they are easy to remove for a leaner image.
+# are installed here too and started from the console login, not built
+# as separate image variants. Optional GUI helpers are grouped at the end
+# so they are easy to remove for a leaner image.
 
 # Security keys and authentication
 pam-u2f
@@ -19,15 +19,25 @@ opensc
 gnupg2-scdaemon
 pam_yubico
 
-# Login manager
-greetd
-tuigreet
-# SELinux tools the tuigreet cache fixer calls at boot (see
-# usr/libexec/blue-ibex/tuigreet-cache-label): semanage applies the
-# fcontext and matchpathcon makes the unit idempotent; restorecon ships
-# in the base image's policycoreutils either way. fedora-bootc ships
-# libselinux-utils but not the python-utils, so this pin is load-bearing:
-# dropping it would break --remember at runtime, not the build.
+# Console login. F45's UseKmsconVTConsole system-wide change ships kmscon
+# in the fedora-bootc base and enables kmsconvt@tty1 from the base's
+# /etc, replacing both the greeter and the plain getty; greetd/tuigreet
+# are retired. kmscon runs /bin/login, whose stack this image extends
+# with the pam_oo7 keyring lines (system_files/etc/pam.d/login). Pinning
+# kmscon is deliberate: the whole login flow now rides on the base
+# shipping it, so a base change cannot silently drop the console.
+# kmscon-freetype renders the console through fontconfig (see
+# /etc/kmscon/kmscon.conf: Moralerspace Argon HW, CJK-capable); the base
+# does not carry it, and without it kmscon falls back to the packaged
+# unifont.
+kmscon
+kmscon-freetype
+# SELinux tools for host-side policy state: the one-time setup in
+# docs/homed.md (semanage fcontext) and any future AVC investigation.
+# Their original consumer, the retired greeter's cache fixer, is gone;
+# keep them pinned so the deployed host never lacks semanage and
+# matchpathcon (fedora-bootc ships libselinux-utils but not the
+# python-utils).
 policycoreutils-python-utils
 libselinux-utils
 
@@ -209,9 +219,10 @@ pavucontrol
 zathura
 zathura-pdf-poppler
 
-# Sway session and Fedora's recommended configuration. The WM is a
-# login-time choice (greetd session menu), not a build-time variant; any
-# additional window manager's packages belong in this list too.
+# Sway session and Fedora's recommended configuration. The WM is chosen
+# by which session command the user runs at the console (see AGENTS.md
+# for the provisional launcher), not a build-time variant; any additional
+# window manager's packages belong in this list too.
 sway
 sway-config-fedora
 sway-systemd

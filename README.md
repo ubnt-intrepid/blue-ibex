@@ -7,16 +7,16 @@ The image is a thin customization layer on top of the official Fedora
 bootc base (`quay.io/fedora/fedora-bootc:45` — kernel, boot chain,
 NetworkManager, podman, no desktop environment): the whole OS is defined
 in this repository instead of being tweaked on the machine by hand. Sway
-is the window manager shipped today; the greeter offers a login-time
-session menu, so more window managers can be added to the same image
-rather than built as separate variants.
+is the window manager shipped today; it starts from a console login
+(kmscon) with a provisional launcher, so more window managers can be
+added to the same image rather than built as separate variants.
 
 ## What this image changes
 
 | Area | Change |
 |---|---|
 | Desktop | Sway built on Fedora's `sway-config-fedora` defaults (waybar, foot, rofi, dunst) |
-| Login manager | `greetd` + `tuigreet` on VT 1, with a login-time session menu |
+| Login | kmscon console on VT 1 (F45 base default) with `pam_oo7` keyring unlock; sway starts from there via `kmscon-launch-gui` (provisional) |
 | Japanese input | `fcitx5` + `fcitx5-skk`, autostarted; new users get SKK as the default ([docs](docs/japanese-input.md)) |
 | Fonts | Noto Sans CJK as the UI font; Moralerspace Argon HW for the shell, vendored and sha256-pinned by the build |
 | Theming | Breeze Dark for applications, Ayu Mirage for the compositor shell ([docs](docs/theming.md)) |

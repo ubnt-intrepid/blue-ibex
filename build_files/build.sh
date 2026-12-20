@@ -242,13 +242,15 @@ rebrand_os_release() {
 
 rebrand_os_release
 
-# Boot into the graphical session; greetd's configuration decides
-# which session command is offered at login.
-systemctl enable greetd.service
-# Make tuigreet's cache writable for the confined greeter at boot; the
-# unit's header comment explains why the image cannot ship it directly.
-systemctl enable blue-ibex-tuigreet-cache.service
-systemctl set-default graphical.target
+# Boot to the console and log in there. F45's UseKmsconVTConsole
+# system-wide change ships kmscon in the fedora-bootc base and enables
+# kmsconvt@tty1 from the base's own /etc, so the image needs no
+# display-manager.service and no enable call of its own; getty@tty1
+# remains kmsconvt@'s built-in OnFailure fallback. The login stack
+# (keyring unlock) is ours: see system_files/etc/pam.d/login. sway
+# starts from the console with `kmscon-launch-gui start-sway` —
+# provisional until a session picker exists; see AGENTS.md.
+systemctl set-default multi-user.target
 
 # Keep updates manual on deployed hosts. fedora-bootc's presets enable
 # bootc-fetch-apply-updates.timer (weekly fetch+apply); this host updates

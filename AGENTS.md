@@ -19,7 +19,7 @@ change, verify it locally, and what CI does with the result.
 | Path | Role |
 |---|---|
 | `Containerfile` | Build entrypoint. The `FROM` line is the base image; the `RUN` invokes `build_files/build.sh`. |
-| `build_files/build.sh` | Everything the build does beyond package lists: font vendoring, fontconfig cache baking, the `system_files/` copy, os-release rebrand, service enablement. Heavily commented — read it before changing build behavior. |
+| `build_files/build.sh` | Everything the build does beyond package lists: font vendoring, fontconfig cache baking, the `system_files/` copy, os-release rebrand, default-target and service state. Heavily commented — read it before changing build behavior. |
 | `build_files/packages.txt` | Packages to install, one per line. Comments carry the rationale for non-obvious pins; keep that convention. |
 | `build_files/packages-remove.txt` | Base-image packages to remove. Names the base no longer ships are skipped, not fatal. |
 | `system_files/` | Files copied over the package defaults by absolute path (`system_files/etc/foo.conf` → `/etc/foo.conf`). Most files open with a header comment explaining their mechanism and user-override path. |
@@ -50,9 +50,17 @@ change, verify it locally, and what CI does with the result.
 - **Sway defaults**: `system_files/etc/sway/config.d/*.conf`, loaded
   via Fedora's layered include. Per-user overrides belong in
   `~/.config/sway/config.d/` and win on file-name collision.
-- **Login manager**: `system_files/etc/greetd/config.toml`.
+- **Console login**: `system_files/etc/pam.d/login` (the distribution
+  login file plus the pam_oo7 lines that deliver the entered password to
+  the user's oo7 keyring daemon at login) and
+  `system_files/etc/kmscon/kmscon.conf` (console font and keyboard). The
+  F45 base ships kmscon and enables `kmsconvt@tty1` itself, with
+  `getty@tty1` as the unit's built-in failure fallback. sway starts from
+  the console as `kmscon-launch-gui start-sway` — provisional until a
+  session picker exists (future work).
 - **Enable a service**: add `systemctl enable <unit>` to
-  `build_files/build.sh` (see the `greetd` example at the end).
+  `build_files/build.sh` (the same offline mechanism the
+  `bootc-fetch-apply-updates.timer` disable at the end uses).
 - **Rebase onto a new base**: change the `FROM` line in the
   `Containerfile`, and keep the `BASE_IMAGE` env in
   `.github/workflows/build.yml` in sync (CI reads the base's version
@@ -64,14 +72,19 @@ change, verify it locally, and what CI does with the result.
 - **Add another window manager** (same image, no variant):
   1. Append its packages to `build_files/packages.txt`.
   2. Ship its config under `system_files/`.
-  3. Ship a `system_files/usr/share/wayland-sessions/<name>.desktop`
-     entry whose `Exec=` runs a launcher that applies
-     `/etc/environment.d/` the way `start-sway` does for Sway —
-     tuigreet then lists it automatically.
+  3. Give it a launcher that applies `/etc/environment.d/` the way
+     Fedora's `start-sway` does for Sway, and start it from the console
+     login as `kmscon-launch-gui <launcher>` — the handoff that asks
+     kmscon to release the GPU is mandatory; starting the compositor
+     directly dies with `Device or resource busy` on the DRM node. A
+     `system_files/usr/share/wayland-sessions/<name>.desktop` entry is
+     inert today (no greeter reads it) but is the natural metadata for
+     the future picker; ship it anyway.
   4. Make sure `fcitx5` still autostarts in that session; the Sway path
      relies on sway-systemd's XDG autostart handling, and without the
      environment.d import theming and fcitx5 silently break in the new
-     session.
+     session. A login-time picker over these launchers is future work;
+     `kmscon-launch-gui start-sway` is the documented interim.
 
 After editing a workflow's `uses:` line, regenerate
 `.github/workflows/actions.lock` with `gh actions-lock` and commit it
@@ -94,7 +107,8 @@ Inspect the result without booting it:
 podman run --rm -it localhost/blue-ibex:latest bash
 
 # inside the container:
-rpm -q sway greetd tuigreet fcitx5 fcitx5-skk zsh chezmoi git nautilus
+rpm -q sway fcitx5 fcitx5-skk zsh chezmoi git nautilus
+rpm -q kmscon kmscon-freetype   # console stack: kmscon rides in the base, freetype is our pin
 rpm -q NetworkManager-tui podman-tui lazygit gdu pamixer nload iftop nvtop   # curated TUI management set
 rpm -q breeze-gtk-gtk3 breeze-gtk-gtk4 breeze-cursor-theme papirus-icon-theme qt6ct
 rpm -q fontawesome-7-free-fonts
@@ -105,17 +119,13 @@ ls -l /usr/share/fonts/moralerspace-argon-hw/
 # HOME still enumerates the vendored font through the shipped caches.
 find /usr/share/fonts -type d -exec touch -d @0 {} +
 env HOME=/tmp/fresh fc-list | grep -i moralerspace
-cat /etc/greetd/config.toml
-# Regression check for tuigreet's remember cache (see
-# usr/lib/tmpfiles.d/tuigreet.conf): the rule must create the directory
-# greetd-owned in a plain container too.
-systemd-tmpfiles --create /usr/lib/tmpfiles.d/tuigreet.conf
-ls -ld /var/cache/tuigreet
-# The remember cache also needs a boot-time SELinux relabel (see
-# blue-ibex-tuigreet-cache.service); the container loads no policy, so
-# only assert the unit is enabled and its tools present here.
+# Console-login wiring: the keyring secret must ride the login stack
+# now that the greeter's PAM file is gone (two pam_oo7 lines: auth
+# stash + session auto_start), and the console appearance is ours.
+grep pam_oo7 /etc/pam.d/login
+cat /etc/kmscon/kmscon.conf
+# SELinux tools for host-side policy state (docs/homed.md).
 rpm -q policycoreutils-python-utils libselinux-utils
-systemctl is-enabled blue-ibex-tuigreet-cache.service
 cat /etc/vconsole.conf
 # Regression check: the custom TTY keymap must actually load. Its include
 # directive resolves against kbd-misc's jp106.map.gz in the same
@@ -140,14 +150,17 @@ rpm -q clevis kdump-utils realmd                       # -> all "not installed"
 rpm -q qemu-user-static qemu-user-static-aarch64
 ```
 
-SELinux only engages on a booted system — the container above loads no
-policy — so finish the tuigreet cache checks on the host:
+The console login only engages on a booted host — a container has no
+DRM device and no logind sessions — so finish on the host after one
+console login:
 
 ```bash
-systemctl status blue-ibex-tuigreet-cache.service   # ran, exit 0
-matchpathcon /var/cache/tuigreet                    # -> xdm_var_lib_t
-# after one login through the greeter, the remembered state exists:
-ls -lZ /var/cache/tuigreet/                        # lastuser, xdm_var_lib_t
+systemctl status kmsconvt@tty1.service             # active, rendering on the panel
+journalctl -b | grep 'sent secret to oo7'         # pam_oo7 delivered the keyring secret
+# kmscon owns the GPU while it runs: start sway with
+#   kmscon-launch-gui start-sway
+# and expect a lid-close suspend to land on swaylock (swayidle's
+# before-sleep hook) after resume.
 ```
 
 CI output is format-identical to a local build: the base image's
