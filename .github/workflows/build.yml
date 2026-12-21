@@ -33,7 +33,18 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Scheduled and manual runs are preceded by no pull request or push,
+  # so the standalone verify-lockfile workflow never fires for them;
+  # call it here to gate every run of this workflow on the same lockfile
+  # check. A broken pin then fails a seconds-cheap job, not the build.
+  verify-lockfile:
+    name: Verify actions lockfile
+    permissions:
+      contents: read
+    uses: ./.github/workflows/verify-lockfile.yml
+
   build:
+    needs: verify-lockfile
     name: Build image
     runs-on: ubuntu-26.04
     # Generous ceiling: the dnf transaction is the slow part of the build.

@@ -1,8 +1,12 @@
 # Fails when .github/workflows/actions.lock is out of sync with the
 # workflows or a locked pin no longer verifies upstream.
 #
-# Mirrors the upstream example:
-# https://github.com/github/gh-actions-lock/blob/main/.github/workflows/verify-lockfile.yml
+# Runs standalone on every pull request and push to main (mirroring the
+# upstream example:
+# https://github.com/github/gh-actions-lock/blob/main/.github/workflows/verify-lockfile.yml)
+# and, via workflow_call, as the first job of the build and cleanup
+# workflows — so their scheduled and manual runs, which no pull request
+# or push event precedes, verify the lockfile before any action runs.
 
 name: verify-lockfile
 
@@ -11,6 +15,7 @@ on:
   push:
     branches:
       - main
+  workflow_call:
 
 permissions:
   contents: read

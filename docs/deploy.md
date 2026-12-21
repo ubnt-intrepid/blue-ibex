@@ -42,8 +42,11 @@ extension.
 
 - The [`verify-lockfile`](../.github/workflows/verify-lockfile.yml)
   workflow runs the official `github/gh-actions-lock` verify action on
-  every pull request and push to `main`; it fails when the lockfile is
-  out of sync or a locked tag no longer resolves to its pinned commit.
+  every pull request and push to `main`, and is called as a gating job
+  (`needs:`) before the build and cleanup jobs, so scheduled and manual
+  runs — which no pull request or push event precedes — get the same
+  check; it fails when the lockfile is out of sync or a locked tag no
+  longer resolves to its pinned commit.
 - Dependabot ([`.github/dependabot.yml`](../.github/dependabot.yml))
   bumps action versions weekly and regenerates the matching lockfile
   entry in the same pull request.

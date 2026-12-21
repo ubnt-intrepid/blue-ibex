@@ -32,7 +32,16 @@ concurrency:
   group: image-cleanup
 
 jobs:
+  # Same gating as the build workflow: the weekly schedule and manual
+  # runs get the lockfile check before the pruning action runs.
+  verify-lockfile:
+    name: Verify actions lockfile
+    permissions:
+      contents: read
+    uses: ./.github/workflows/verify-lockfile.yml
+
   cleanup:
+    needs: verify-lockfile
     name: Prune old image versions
     runs-on: ubuntu-slim
     steps:
