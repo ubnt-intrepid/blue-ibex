@@ -111,6 +111,10 @@ bolt
 # font. The base image ships it; pinned so a base change cannot silently
 # revert the TTY to the default layout and font.
 kbd-misc
+# The initramfs regeneration step in build.sh drives dracut and checks
+# the result with its lsinitrd. The base image ships both; pinned so a
+# base change cannot silently drop the tools the build itself depends on.
+dracut
 plymouth-system-theme
 tuned-ppd
 tuned-switcher

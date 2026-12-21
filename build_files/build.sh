@@ -181,6 +181,153 @@ cp -avf "${REPO_ROOT}/system_files"/. /
 # read the compiled result at runtime.
 dconf update
 
+# Regenerate the initramfs on top of this image's own package set.
+#
+# The fedora-bootc base bakes an initramfs during its own compose and
+# ships it as /usr/lib/modules/<kver>/initramfs.img. That image reflects
+# the base's package set, not ours: it carries the clevis stack (the base
+# ships clevis for server/cloud automated unlocking) even though
+# packages-remove.txt drops it from the root filesystem, and it cannot
+# carry plymouth (the base installs no plymouth), so `rhgb` on the kernel
+# command line only brought the splash up after switch_root — the whole
+# initrd phase ran on the raw console. Regenerating here closes both gaps
+# and, more importantly, makes the boot-critical content deliberate: this
+# host unlocks its LUKS root with a systemd TPM2 token, which needs
+# systemd-cryptsetup, the libcryptsetup TPM2 token plugin and tpm2-tss
+# inside the initramfs — until now present only because the base's dracut
+# configuration happened to request them.
+#
+# Module selection stays with the base's own dracut configuration in
+# /usr/lib/dracut/dracut.conf.d/*-bootc-*.conf (hostonly=no; add_dracutmodules
+# for ostree, bootc, crypt, lvm, fips and tpm2-tss), and the flags below
+# mirror the arguments the base itself recorded into its shipped initramfs
+# (--reproducible --no-hostonly --add ostree), so this step keeps working
+# even if those conf files change shape. Three deltas are ours and
+# intended: plymouth rides along automatically (it is installed in the
+# root filesystem, so the splash covers the initrd phase too) but renders
+# through simpledrm — system_files/usr/share/plymouth/plymouthd.defaults
+# sets UseSimpledrm=1, which flips dracut's 45plymouth dependency from the
+# drm module to simpledrm; without it the generic drm module would ship
+# every KMS driver and ~140 MB of GPU firmware (three quarters of it
+# NVIDIA GSP firmware for nouveau) for no visual gain on this host, since
+# native amdgpu KMS takes over in the real root anyway. The system_files
+# copy above must therefore precede this step. Network-root support is
+# absent because packages-remove.txt drops dracut-network before this
+# step (local NVMe root only). 50-bootc-clevis.conf goes the same way: it
+# requests the clevis dracut modules whose packages this image removes.
+rm -f /usr/lib/dracut/dracut.conf.d/50-bootc-clevis.conf
+
+kernel_version="$(rpm -q --queryformat '%{version}-%{release}.%{arch}' kernel-core)"
+if [[ "$(rpm -q kernel-core | wc -l)" -ne 1 ]]; then
+    echo "Expected exactly one installed kernel-core; refusing to pick one blindly." >&2
+    exit 1
+fi
+# DRACUT_NO_XATTR=1 skips setting security.selinux xattrs, which fails in
+# container builds (dracut-ng#1561). The base's conf exports it too; this
+# is insurance for a base that stops doing so.
+export DRACUT_NO_XATTR=1
+
+# The ostree container layout makes /root a symlink to var/roothome.
+# dracut's create_directories sees that and tries to install the symlink,
+# and with the fips module active (the base's conf requests it) every
+# dracut-install call runs in --fips mode, which cannot install a symlink
+# pointing at a directory: the initramfs then ships without the /root
+# directory entry and every build log carries a confusing non-fatal
+# "FAILED" error line. Swap the symlink for a real directory around the
+# dracut run and restore the layout afterwards; the assert below pins
+# the directory entry this produces. If dracut fails, set -e aborts the
+# layer and no half-swapped state is ever committed.
+mv /root /root.blue-ibex-dracut-swap
+mkdir -m 0700 /root
+dracut --reproducible --no-hostonly --add ostree \
+    --kver "${kernel_version}" \
+    -f "/usr/lib/modules/${kernel_version}/initramfs.img"
+rmdir /root
+mv /root.blue-ibex-dracut-swap /root
+chmod 0644 "/usr/lib/modules/${kernel_version}/initramfs.img"
+
+# Assert the regenerated initramfs carries what booting this host needs.
+# These checks turn implicit base-image assumptions into a build
+# contract: a base that trims its dracut configuration, or a package
+# rename that drops a piece, fails the build here instead of the machine
+# quietly losing unattended unlock (or the splash) on the next deploy.
+assert_initramfs_content() {
+    local img="/usr/lib/modules/${kernel_version}/initramfs.img"
+    local listing modules module file
+
+    listing="$(lsinitrd "${img}")"
+    # modules.txt inside the image: the included dracut modules, one per
+    # line.
+    modules="$(lsinitrd "${img}" usr/lib/dracut/modules.txt)"
+
+    # The LUKS unlock stack (crypt + systemd-cryptsetup + tpm2-tss for the
+    # token), the bootc/ostree boot flow, the root filesystem, and the
+    # splash that keeps the initrd phase off the raw console — rendered by
+    # plymouth on the kernel's built-in simpledrm framebuffer (see
+    # plymouthd.defaults in system_files).
+    local required_modules=(
+        crypt
+        systemd-cryptsetup
+        tpm2-tss
+        ostree
+        bootc
+        btrfs
+        plymouth
+        simpledrm
+    )
+    for module in "${required_modules[@]}"; do
+        grep -qx "${module}" <<<"${modules}" || {
+            echo "initramfs is missing dracut module '${module}'" >&2
+            exit 1
+        }
+    done
+
+    # The unlock tool itself, the TPM2 token plugin that keeps the unlock
+    # unattended, and the splash daemon.
+    local required_files=(
+        usr/bin/systemd-cryptsetup
+        usr/lib64/cryptsetup/libcryptsetup-token-systemd-tpm2.so
+        usr/bin/plymouthd
+    )
+    for file in "${required_files[@]}"; do
+        grep -qE " ${file}\$" <<<"${listing}" || {
+            echo "initramfs is missing '${file}'" >&2
+            exit 1
+        }
+    done
+
+    # The root-level skeleton dracut lays down. root is here because the
+    # ostree /root symlink needs the swap above; sysroot guards the same
+    # create_directories pass.
+    local required_dirs=(root sysroot)
+    for dir in "${required_dirs[@]}"; do
+        grep -qE "^d.* ${dir}\$" <<<"${listing}" || {
+            echo "initramfs is missing the '${dir}' directory entry" >&2
+            exit 1
+        }
+    done
+
+    # And clevis must not ride along: its packages are removed from this
+    # image (packages-remove.txt), so the initramfs and the root
+    # filesystem should agree on its absence.
+    if grep -qi clevis <<<"${listing}"; then
+        echo "initramfs unexpectedly contains clevis; it must track the root filesystem (removed)" >&2
+        exit 1
+    fi
+
+    # The GPU driver stack must stay out too: plymouth renders on the
+    # built-in simpledrm framebuffer (plymouthd.defaults, UseSimpledrm=1),
+    # so any KMS driver or GPU firmware riding along means the override
+    # stopped reaching dracut and the generic drm module is back — fail
+    # loudly instead of shipping a ~140 MB regression.
+    if grep -qE 'usr/lib/firmware/(nvidia|amdgpu)/|drivers/gpu/drm/(amd|nouveau|i915|xe)/' <<<"${listing}"; then
+        echo "initramfs unexpectedly contains GPU drivers or firmware; the UseSimpledrm=1 override in plymouthd.defaults must have stopped reaching dracut" >&2
+        exit 1
+    fi
+}
+
+assert_initramfs_content
+
 # Ship the cosign public key next to the signature enforcement policy in
 # system_files/etc/containers/policy.json. The Containerfile guarantees the
 # key is part of the build context; without it the image would carry a

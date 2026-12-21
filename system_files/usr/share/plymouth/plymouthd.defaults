@@ -1,0 +1,35 @@
+# Plymouth's distribution defaults, shipped by blue-ibex with one change:
+# UseSimpledrm=1.
+#
+# This file serves two roles, and both matter here:
+#
+# 1. Build time: dracut's 45plymouth module reads UseSimpledrm from
+#    /usr/share/plymouth/plymouthd.defaults (with hostonly=no,
+#    /etc/plymouth/plymouthd.conf is not consulted) and switches its
+#    dependency from the drm to the simpledrm dracut module. Without this
+#    override the generic drm module brings every KMS driver and every
+#    GPU firmware family into the initramfs (~140 MB compressed, three
+#    quarters of it NVIDIA GSP firmware for nouveau). With it, the splash
+#    renders on the kernel's built-in simpledrm framebuffer instead and
+#    the initramfs ships no GPU drivers at all; native amdgpu KMS still
+#    takes over in the real root. The system_files copy in build.sh must
+#    therefore precede the initramfs regeneration step.
+# 2. Runtime: plymouthd prefers the simpledrm device for the splash and
+#    the LUKS passphrase prompt (the package default, UseSimpledrmNoLuks,
+#    avoids simpledrm whenever a passphrase prompt may appear). On this
+#    host the TPM2 token unlocks without interaction, so the prompt only
+#    appears as a fallback, where the firmware framebuffer is equally
+#    usable.
+#
+# Packages install before the system_files copy, so this file wins over
+# the plymouth package's own defaults; keep the remaining values in sync
+# with the package file when rebasing onto a new base.
+#
+# User override: /etc/plymouth/plymouthd.conf ([Daemon] section) wins at
+# runtime for every key below.
+[Daemon]
+Theme=bgrt
+ShowDelay=0
+DeviceTimeout=8
+UseSimpledrmNoLuks=1
+UseSimpledrm=1

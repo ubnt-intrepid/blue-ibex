@@ -24,8 +24,13 @@
 # and the binfmt_misc module ships in kernel-modules-core. The bytes are
 # the price of a working binfmt path out of the box.
 
-# Network-bound disk unlocking (Clevis/Jose). LUKS on this host uses a
-# passphrase; there is no TPM/PIN automation to support.
+# Network-bound disk unlocking (Clevis/Jose). The unattended unlock on
+# this host is a systemd TPM2 token handled inside systemd-cryptsetup —
+# clevis never participated (zero clevis-luks-askpass invocations across
+# the retained journal), so the stack is dead weight. The token path
+# needs no clevis; the initramfs assertions in build.sh pin what it does
+# need. luksmeta/libluksmeta are the LUKS1-era metadata tools the clevis
+# flow used; LUKS2 keeps its metadata in the header itself.
 clevis
 clevis-dracut
 clevis-luks
@@ -76,11 +81,10 @@ console-login-helper-messages-issuegen
 console-login-helper-messages-profile
 
 # Initramfs builder modules for network-enabled and squashfs initramfs.
-# The initramfs itself is prebuilt by the base compose and ships as
-# /usr/lib/modules/<kver>/initramfs.img, so removing these does not
-# rebuild anything: boot behavior is unchanged, and the removal is
-# file-level hygiene that keeps the module trees out of the image. The
-# uBlue-based deployments never shipped them either.
+# build.sh regenerates the initramfs after this removal, so dropping
+# these also keeps network-root and squashfs support out of the early
+# boot environment — intended: the root filesystem is local NVMe. The
+# regenerated module set is pinned by the assertions in build.sh.
 dracut-network
 dracut-squash
 
