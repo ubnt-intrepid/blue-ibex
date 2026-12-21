@@ -1,6 +1,3 @@
-# System-wide swaynag defaults (Ayu Mirage). Per-user override:
-# ~/.config/swaynag/config
-
 font=Moralerspace Argon HW 11
 background=#242936
 border-bottom=#ffcc66

@@ -1,4 +1,4 @@
-# Japanese input: fcitx5 + SKK
+# fcitx5 + SKK
 
 Operational summary: the image ships `fcitx5` with the SKK engine,
 starts it automatically with the graphical session, and pre-selects SKK
@@ -18,12 +18,26 @@ Ctrl+Space. Existing users must configure fcitx5 once (below).
 
 ## Input-method environment
 
-`/etc/environment.d/90-fcitx5.conf` sets a minimal variable set; the
-header comment in that file is the authoritative explanation. In
-brief: GTK3/4 use Wayland's native text-input protocol
-(`GTK_IM_MODULE` stays unset), Qt 6.7+ prefers Wayland text-input via
-`QT_IM_MODULES`, and `XMODIFIERS` / `QT_IM_MODULE` keep X11/XWayland
-and older Qt clients working.
+`/etc/environment.d/90-fcitx5.conf` exports a minimal variable set.
+Wayland-native GTK3/4 and Qt 6.7+ clients use the compositor's
+text-input protocol, so no toolkit IM module is needed for them; the
+variables keep every other client working:
+
+- `XMODIFIERS=@im=fcitx` — X11 / XWayland clients (XIM).
+- `QT_IM_MODULE=fcitx` — fallback for Qt 5 and Qt < 6.8: they only
+  support text-input-v2 on Wayland, which some compositors (including
+  Sway) do not provide.
+- `QT_IM_MODULES=wayland;fcitx` — Qt 6.7+ prefers the native Wayland
+  text-input protocol; this takes precedence over `QT_IM_MODULE` when
+  both are set.
+
+Deliberately **not** set:
+
+- `GTK_IM_MODULE` — GTK3/4 use Wayland text-input natively; setting it
+  can force the Fcitx module and cause candidate-window issues.
+- `INPUT_METHOD` — legacy variable not needed with the above.
+- `SDL_IM_MODULE` — SDL2 on Wayland does not need it; its X11 build
+  uses XIM.
 
 ## New and existing users
 

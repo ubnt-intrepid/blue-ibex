@@ -9,27 +9,9 @@ NetworkManager, podman, no desktop environment): the whole OS is defined
 in this repository instead of being tweaked on the machine by hand. Sway
 is the window manager shipped today; it starts from a console login
 (kmscon) with a provisional launcher, so more window managers can be
-added to the same image rather than built as separate variants.
-
-## What this image changes
-
-| Area | Change |
-|---|---|
-| Desktop | Sway built on Fedora's `sway-config-fedora` defaults (waybar, foot, rofi, dunst) |
-| Login | kmscon console on VT 1 (F45 base default) with `pam_oo7` keyring unlock; sway starts from there via `kmscon-launch-gui` (provisional) |
-| Japanese input | `fcitx5` + `fcitx5-skk`, autostarted; new users get SKK as the default ([docs](docs/japanese-input.md)) |
-| Fonts | Noto Sans CJK as the UI font; Moralerspace Argon HW for the shell, vendored and sha256-pinned by the build |
-| Theming | Breeze Dark for applications, Ayu Mirage for the compositor shell ([docs](docs/theming.md)) |
-| Keyboard | `jp106` with Caps Lock remapped to Control, console and X11/Wayland alike |
-| Security keys | `pam-u2f` and `yubikey-manager` for FIDO2/U2F login |
-| User tools | `zsh`, `chezmoi`, `git`, `ripgrep`, `podman-compose`, TUI management tools (nmtui, lazygit, podman-tui, gdu…), minimal GUI helpers |
-| OS identity | `os-release` rebranded so GRUB/BLS shows `blue-ibex <version>` |
-| Signature enforcement | cosign key and a scoped policy shipped in the image; unsigned updates rejected ([docs](docs/signing.md)) |
-| Base trimming | fedora-bootc's server/cloud baggage dropped: clevis, kdump, sssd domain backends, cloud agents; qemu-user-static kept for cross-arch container dev |
-
-The authoritative details for each row live with the code: the package
-lists, `build_files/build.sh`, and the header comments of the files in
-`system_files/`.
+added to the same image rather than built as separate variants. What the
+layer changes, and where each decision is recorded, is mapped in
+[docs/changes.md](docs/changes.md).
 
 ## Repository layout
 
@@ -39,7 +21,7 @@ build_files/               # build.sh, packages.txt, packages-remove.txt
 system_files/              # copied over package defaults, by absolute path
 .github/workflows/         # build, registry cleanup, lockfile verification
 cosign.pub                 # signature verification key shipped in the image
-docs/                      # deep dives — see the index below
+docs/                      # deep dives; changes.md is the index
 ```
 
 Every build is published to `ghcr.io/ubnt-intrepid/blue-ibex` under a
@@ -80,18 +62,16 @@ Default-branch images are cosign-signed, and the image itself ships the
 verification key and a scoped policy, so **after the first deployment**
 `bootc upgrade` rejects unsigned images before downloading them. Only
 the initial `bootc switch` happens before the policy exists on the host.
-Details: [docs/signing.md](docs/signing.md).
+Details: [docs/deploy.md](docs/deploy.md).
 
 ## Documentation
 
-| Document | Covers |
-|---|---|
-| [AGENTS.md](AGENTS.md) | How to change the image: packages, config, window managers, local verification builds, emergency deploys |
-| [docs/signing.md](docs/signing.md) | Cosign signing and the enforcement policy shipped in the image |
-| [docs/ci.md](docs/ci.md) | Build workflow mechanics, the actions lockfile, registry setup, image cleanup |
-| [docs/theming.md](docs/theming.md) | Theme mechanism per toolkit and the user-level override for each |
-| [docs/japanese-input.md](docs/japanese-input.md) | fcitx5/SKK setup, including the one-time step for existing users |
-| [docs/homed.md](docs/homed.md) | Creating interactive users with systemd-homed (day-2 host operation) |
+- [docs/changes.md](docs/changes.md) — what the image changes, and the
+  index mapping every area to its owning document.
+- [AGENTS.md](AGENTS.md) — how to change the image: packages, config,
+  window managers, local verification builds, emergency deploys.
+- [docs/homed.md](docs/homed.md) — creating interactive users with
+  systemd-homed (day-2 host operation).
 
 ## License
 

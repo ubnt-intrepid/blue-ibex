@@ -8,8 +8,8 @@ foot) deliberately runs a second, smaller palette, **Ayu Mirage**
 mechanism below has a user-level equivalent.
 
 This document is the map of which mechanism serves which consumer. The
-files themselves live in `system_files/` and open with header comments
-covering their own details; consult them before editing.
+files themselves live in `system_files/` without commentary, so this is
+also where their rationale lives.
 
 | Consumers | Mechanism | User override |
 |---|---|---|
@@ -25,6 +25,8 @@ covering their own details; consult them before editing.
 | dunst | `/etc/xdg/dunst/dunstrc` (Papirus icons via recursive lookup) | `~/.config/dunst/dunstrc` |
 | swaylock / swaynag | `/etc/swaylock/config`, `/etc/swaynag/config` | `~/.config/{swaylock,swaynag}/config` |
 | foot | `/etc/xdg/foot/foot.ini` (ayu-mirage + Moralerspace Argon HW) | `~/.config/foot/foot.ini` |
+| kmscon console | `/etc/kmscon/kmscon.conf` — Ayu Mirage palette + Moralerspace Argon HW; the unit and its override mechanics in [console.md](console.md) | per host: edit the file; kmscon rereads it when `kmsconvt@ttyX` restarts |
+| Fallback kernel TTY (early boot, LUKS prompt, getty) | `FONT=eurlatgr` in `/etc/vconsole.conf` | per host: edit the file |
 
 Notes:
 
@@ -32,9 +34,13 @@ Notes:
   color-scheme, which is why it is set to dark explicitly. Breeze's
   GTK4 CSS only styles non-libadwaita GTK4 apps.
 - The Qt palette (`/usr/share/qt6ct/colors/breeze-dark.conf`) is mapped
-  from KDE's `BreezeDark.colors` (plasma-breeze-common) — Qt apps render
-  with Fusion + that palette instead of pulling in the KF6 stack that
-  the real Breeze Qt style would require.
+  from KDE's `BreezeDark.colors` (plasma-breeze-common): colors are
+  `#AARRGGBB` in `QPalette::ColorRole` order, the Light/Midlight/Dark/
+  Mid bevel shades are derived from the Breeze Dark button color
+  (#292c30) since `BreezeDark.colors` does not define them, and Qt 6.6+
+  adds the Accent role automatically (= Highlight). Qt apps render with
+  Fusion + that palette instead of pulling in the KF6 stack that the
+  real Breeze Qt style would require.
 - The Breeze cursor directory is named `breeze_cursors` (display name
   "Breeze Dark", white cursors for dark backgrounds).
 - sway 1.12 has no `corner_radius`/`shadows`, so windows keep square
@@ -43,6 +49,29 @@ Notes:
 - waybar's `power-profiles-daemon` module keeps working even though the
   host runs tuned: the `tuned-ppd` compatibility daemon owns the PPD
   D-Bus names, and clicking the module cycles profiles.
+- waybar's `mpris` module is hidden while nothing is playing and
+  follows the active player through playerctld (D-Bus activated); left
+  click toggles play/pause, middle and right click skip tracks.
+- The kmscon palette mirrors `/usr/share/foot/themes/ayu-mirage`
+  one-to-one: slot `black`..`light-grey` are the theme's `regular0-7`,
+  `dark-grey`..`white` the `bright0-7` (values in `kmscon.conf` are
+  decimal where the theme lists hex). The theme inverts the bright
+  greys on purpose — `dark-grey` (bright0) is the near-white `#fcfcfc`,
+  `white` (bright7) the comment grey `#5c6166` — and foot renders that
+  same convention, so keep the mirror exact rather than "fixing" it or
+  the console drifts from the terminal. Two renderer asymmetries are
+  expected and not the mapping's fault: libtsm maps bold + colors 0-7
+  to the bright slot (bold ls colors show brightN on the console while
+  foot shows regularN), and colors 16-255 come from libtsm's stock
+  xterm cube/ramp, matching foot's non-themed behavior.
+- kmscon renders through `font-engine=freetype` (the `kmscon-freetype`
+  pin; without it the console falls back to the packaged unifont and
+  `font-name` is ignored). Moralerspace Argon HW resolves through the
+  fontconfig caches baked at build time, and covers the kana/kanji an
+  ASCII-only console could not.
+- The fallback kernel TTY cannot use fontconfig, so
+  `/etc/vconsole.conf` sets `FONT=eurlatgr`, a kbd-misc font covering
+  the glyphs the kernel default font lacks.
 - The Moralerspace Argon HW font (SIL OFL 1.1) used across the shell is
   downloaded and sha256-pinned by `build_files/build.sh`; the license
   ships alongside the font in `/usr/share/fonts/moralerspace-argon-hw/`.

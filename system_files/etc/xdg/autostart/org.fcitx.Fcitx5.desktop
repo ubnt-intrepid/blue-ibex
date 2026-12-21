@@ -1,7 +1,3 @@
-# XDG autostart entry for fcitx5, shipped instead of fcitx5-autostart
-# (whose /etc/profile.d script exports the legacy GTK_IM_MODULE; see the
-# comment in build_files/packages.txt). Sway processes this entry through
-# sway-systemd's XDG autostart integration.
 [Desktop Entry]
 Name=Fcitx 5
 GenericName=Input Method

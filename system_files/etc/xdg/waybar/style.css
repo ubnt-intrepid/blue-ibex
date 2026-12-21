@@ -1,13 +1,9 @@
-/* System-wide waybar style (Ayu Mirage). Per-user overrides:
-   ~/.config/waybar/style.css */
-
 * {
     font-family: 'Moralerspace Argon HW', 'Font Awesome 7 Free Solid', 'Noto Sans CJK JP', sans-serif;
     font-size: 13px;
     min-height: 0;
 }
 
-/* Full-width flush bar; module pills keep their inner rounding. */
 window#waybar {
     background-color: rgba(36, 41, 54, 0.92);
     color: #cccac2;

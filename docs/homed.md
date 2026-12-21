@@ -56,8 +56,7 @@ Why nothing else is needed:
   `/bin/login`, whose stack includes `system-auth`, so the authselect
   feature propagates to the console login automatically. The image ships
   `/etc/pam.d/login` only to add the pam_oo7 keyring lines on top of the
-  distribution file (see `system_files/etc/pam.d/login`); re-sync that
-  copy when the setup package changes the original.
+  distribution file ([console.md](console.md)).
 - **The fcontext rules are load-bearing.** homed performs no SELinux
   labeling itself ([systemd#30580](https://github.com/systemd/systemd/issues/30580)),
   and a freshly created btrfs subvolume root (always inode 256) carries no

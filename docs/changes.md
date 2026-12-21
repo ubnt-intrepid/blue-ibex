@@ -1,0 +1,28 @@
+# What this image changes
+
+The map of what the blue-ibex layer changes on top of the Fedora bootc
+base, and where each decision is recorded. Areas with a document link
+to the deep dive under `docs/` that owns them; the rest are recorded
+as comments in `build_files/` (package pins, removals, build steps).
+The full package manifest is `build_files/packages.txt`.
+
+| Area | Change | Recorded in |
+|---|---|---|
+| Desktop | Sway built on Fedora's `sway-config-fedora` defaults (waybar, foot, rofi, dunst) | `build_files/packages.txt` |
+| Login | kmscon console on VT 1 (F45 base default) with `pam_oo7` keyring unlock; sway starts from there via `kmscon-launch-gui` (provisional) | [console.md](console.md) |
+| Japanese input | `fcitx5` + `fcitx5-skk`, autostarted; new users get SKK as the default | [fcitx.md](fcitx.md) |
+| Keyboard | `jp106` with Caps Lock remapped to Control, console and X11/Wayland alike | [japanese-keyboard.md](japanese-keyboard.md) |
+| Theming | Breeze Dark for applications, Ayu Mirage for the compositor shell | [theming.md](theming.md) |
+| Fonts | Noto Sans CJK as the UI font; Moralerspace Argon HW for the shell, vendored and sha256-pinned by the build | [theming.md](theming.md) |
+| User tools | `zsh`, `chezmoi`, `git`, `ripgrep`, `podman-compose`, TUI management tools (nmtui, lazygit, podman-tui, gdu…), minimal GUI helpers | `build_files/packages.txt` |
+| OS identity | `os-release` rebranded so GRUB/BLS shows `blue-ibex <version>` | `build_files/build.sh` |
+| Signature enforcement | cosign key and a scoped policy shipped in the image; unsigned updates rejected | [deploy.md](deploy.md) |
+| Base trimming | fedora-bootc's server/cloud baggage dropped: clevis, kdump, sssd domain backends, cloud agents; qemu-user-static kept for cross-arch container dev | `build_files/packages-remove.txt` |
+
+The rest of the documentation set:
+
+- [AGENTS.md](../AGENTS.md) — working on this repository: packages,
+  config, window managers, local verification builds, emergency
+  deploys.
+- [homed.md](homed.md) — creating interactive users with systemd-homed
+  (day-2 host operation; the image does not enable homed yet).

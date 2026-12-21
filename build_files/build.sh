@@ -394,7 +394,7 @@ rebrand_os_release
 # kmsconvt@tty1 from the base's own /etc, so the image needs no
 # display-manager.service and no enable call of its own; getty@tty1
 # remains kmsconvt@'s built-in OnFailure fallback. The login stack
-# (keyring unlock) is ours: see system_files/etc/pam.d/login. sway
+# (keyring unlock) is ours: see docs/console.md. sway
 # starts from the console with `kmscon-launch-gui start-sway` —
 # provisional until a session picker exists; see AGENTS.md.
 systemctl set-default multi-user.target

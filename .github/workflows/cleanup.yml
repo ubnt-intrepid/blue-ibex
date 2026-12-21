@@ -1,7 +1,7 @@
 # Prune superseded images from GHCR so the package keeps a bounded,
 # rollback-capable history (each publish orphans the previous `latest`
 # and adds a `sha256-<digest>.sig` signature next to it). Retention —
-# the rollback floor — is recorded in docs/ci.md.
+# the rollback floor — is recorded in docs/deploy.md.
 #
 # GHCR is pruned via dataaxiom/ghcr-cleanup-action. Deleting versions
 # needs more than the push permission: the repository must hold the

@@ -149,7 +149,7 @@ jobs:
 
           printf 'digest=%s\n' "$(sudo cat /tmp/image-digest)" >> "${GITHUB_OUTPUT}"
 
-      # Key-based signing. See docs/signing.md for setup and enforcement.
+      # Key-based signing. See docs/deploy.md for setup and enforcement.
       - name: Install cosign
         if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         uses: sigstore/cosign-installer@v4.1.4

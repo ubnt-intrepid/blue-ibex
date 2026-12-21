@@ -1,7 +1,3 @@
-# Discover the cosign signatures (sha256-<digest>.sig attachments) stored
-# in the same repository on the publishing registry, so the scoped rules
-# in policy.json can verify them. Without this, containers/image sees
-# "no signature exists".
 docker:
   ghcr.io/ubnt-intrepid/blue-ibex:
     use-sigstore-attachments: true

@@ -1,17 +1,4 @@
 #%PAM-1.0
-#
-# The distribution's /etc/pam.d/login (the setup package's file, as
-# copied by authselect's 'local' profile) plus the two pam_oo7 lines that
-# took over from the retired greeter's stack: greetd's RPM shipped these
-# in /usr/lib/pam.d/greetd, and nothing else delivers the login password
-# to the user's oo7 keyring daemon. The auth line stashes the entered
-# password; the session line (auto_start) forwards it, unlocking the
-# Secret Service at console login — verified through the kmscon ->
-# /bin/login path on the deployed host. swaylock includes this stack for
-# authentication only and never runs the session rules, so unlocking the
-# screen cannot touch the keyring. Keep everything except the two
-# pam_oo7 lines byte-identical to the distribution file so upgrades stay
-# diffable; re-sync when the setup package changes the original.
 auth       substack     system-auth
 -auth      optional     pam_oo7.so
 auth       include      postlogin
