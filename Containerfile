@@ -20,7 +20,7 @@ FROM quay.io/fedora/fedora-bootc:45
 ARG BASE_VERSION=""
 
 LABEL org.opencontainers.image.title="blue-ibex" \
-      org.opencontainers.image.description="Personal bootc image on the official Fedora base (Sway desktop, session selected at login)" \
+      org.opencontainers.image.description="Personal bootc OS image" \
       org.opencontainers.image.source="https://github.com/ubnt-intrepid/blue-ibex"
 
 # Cache mounts speed up repeat local builds; the tmpfs keeps build-time
