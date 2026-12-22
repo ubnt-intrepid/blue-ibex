@@ -206,6 +206,26 @@ nvtop
 # Container tooling; podman itself ships in the base image.
 podman-compose
 
+# Nix, multi-user daemon mode. Deliberately the Fedora RPM (the F44
+# packaging change; flakes are on by default in its /etc/nix/nix.conf),
+# not the upstream curl or Determinate installers, so nix upgrades ride
+# the image's own dnf transactions with no second update channel. `nix`
+# is the metapackage: it requires nix-system (the nixbld build users,
+# which in turn pulls nix-filesystem). `nix-daemon` and `nix-legacy` are
+# named explicitly although weak deps would bring them: the daemon is
+# the point of this mode and must not silently ride out through a
+# weak-dep change, and nix-legacy (nix-shell for shell.nix projects) is
+# load-bearing for devshell use. On bootc, /nix is a bind mount of
+# /var/nix (nix.mount + var-nix.service in system_files) because
+# composefs cannot host a persistent toplevel /nix; the rootless
+# nix-core-only layout was measured to break `nix profile` (a chroot
+# store resolves /nix/store outside its namespace), which this image's
+# use cases need. Store state, the socket unit, and the one SELinux
+# fcontext rule the socket needs: docs/nix.md.
+nix
+nix-daemon
+nix-legacy
+
 # gvfs backends used by portals and applications
 gvfs
 

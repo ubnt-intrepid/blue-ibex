@@ -1,0 +1,2 @@
+/nix/var/nix/daemon-socket(/.*)?	system_u:object_r:var_run_t:s0
+/var/nix/var/nix/daemon-socket(/.*)?	system_u:object_r:var_run_t:s0

@@ -399,6 +399,17 @@ rebrand_os_release
 # provisional until a session picker exists; see AGENTS.md.
 systemctl set-default multi-user.target
 
+# Multi-user Nix: /nix is the bind mount nix.mount layers over /var/nix
+# (composefs cannot host a persistent toplevel /nix), var-nix.service
+# creates the backing directory before local-fs pulls the mount in, and
+# the daemon itself is socket-activated so nix-daemon only runs while a
+# client is connected. The SELinux label the socket directory needs
+# rides in system_files/etc/selinux/targeted/contexts/files/
+# file_contexts.local. Rationale and first-use walkthrough: docs/nix.md.
+systemctl enable var-nix.service
+systemctl enable nix.mount
+systemctl enable nix-daemon.socket
+
 # Keep updates manual on deployed hosts. fedora-bootc's presets enable
 # bootc-fetch-apply-updates.timer (weekly fetch+apply); this host updates
 # on demand with `bootc upgrade`, matching the pre-migration behavior
