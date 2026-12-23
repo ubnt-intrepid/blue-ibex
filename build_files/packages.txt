@@ -220,8 +220,7 @@ podman-compose
 # composefs cannot host a persistent toplevel /nix; the rootless
 # nix-core-only layout was measured to break `nix profile` (a chroot
 # store resolves /nix/store outside its namespace), which this image's
-# use cases need. Store state, the socket unit, and the one SELinux
-# fcontext rule the socket needs: docs/nix.md.
+# use cases need. Store state and the daemon's boot wiring: docs/nix.md.
 nix
 nix-daemon
 nix-legacy

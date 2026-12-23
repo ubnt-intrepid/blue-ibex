@@ -145,12 +145,10 @@ grep pam_oo7 /etc/pam.d/login
 cat /etc/kmscon/kmscon.conf
 # SELinux tools for host-side policy state (docs/homed.md, docs/nix.md).
 rpm -q policycoreutils-python-utils libselinux-utils
-# Multi-user Nix (docs/nix.md): the daemon set rides in, the /var/nix
-# bind mount and the socket are enabled, and the socket directory's
-# file-context rule is shipped.
+# Multi-user Nix (docs/nix.md): the daemon set rides in, and the
+# /var/nix bind mount and the daemon service are enabled.
 rpm -q nix nix-daemon nix-legacy
-systemctl is-enabled nix.mount var-nix.service nix-daemon.socket
-cat /etc/selinux/targeted/contexts/files/file_contexts.local
+systemctl is-enabled nix.mount var-nix.service nix-daemon.service
 cat /etc/vconsole.conf
 # Regression check: the custom TTY keymap must actually load. Its include
 # directive resolves against kbd-misc's jp106.map.gz in the same
@@ -206,9 +204,9 @@ journalctl -b | grep 'sent secret to oo7'         # pam_oo7 delivered the keyrin
 # regenerated initramfs keeps the console copy off the panel; only the
 # journal line remains.
 journalctl -b | grep 'Failed to start systemd-cryptsetup'
-# Nix daemon: the socket has been listening since boot, and any user
-# reaches the store through it (docs/nix.md).
-systemctl status nix-daemon.socket
+# Nix daemon: running since boot, and any user reaches the store
+# through its socket (docs/nix.md).
+systemctl status nix-daemon.service
 nix store info                                    # as any user: "Store URL: daemon"
 ```
 

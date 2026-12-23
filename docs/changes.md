@@ -15,7 +15,7 @@ The full package manifest is `build_files/packages.txt`.
 | Theming | Breeze Dark for applications, Ayu Mirage for the compositor shell | [theming.md](theming.md) |
 | Fonts | Noto Sans CJK as the UI font; Moralerspace Argon HW for the shell, vendored and sha256-pinned by the build | [theming.md](theming.md) |
 | User tools | `zsh`, `chezmoi`, `git`, `ripgrep`, `podman-compose`, TUI management tools (nmtui, lazygit, podman-tui, gdu…), minimal GUI helpers | `build_files/packages.txt` |
-| Package manager | Nix (multi-user daemon, Fedora RPM): flake devshells and per-user profile packages for every user; store on a `/var/nix` bind mount, socket's SELinux rule shipped | [nix.md](nix.md) |
+| Package manager | Nix (multi-user daemon, Fedora RPM): flake devshells and per-user profile packages for every user; store on a `/var/nix` bind mount, daemon service enabled (socket activation rejected under enforcing SELinux) | [nix.md](nix.md) |
 | OS identity | `os-release` rebranded so GRUB/BLS shows `blue-ibex <version>` | `build_files/build.sh` |
 | Signature enforcement | cosign key and a scoped policy shipped in the image; unsigned updates rejected | [deploy.md](deploy.md) |
 | Base trimming | fedora-bootc's server/cloud baggage dropped: clevis, kdump, sssd domain backends, cloud agents; qemu-user-static kept for cross-arch container dev | `build_files/packages-remove.txt` |
