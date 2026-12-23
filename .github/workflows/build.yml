@@ -122,30 +122,6 @@ jobs:
 
           printf 'version=%s\n' "${version}" >> "${GITHUB_OUTPUT}"
 
-      # The quay credentials are a robot account (QUAY_ROBOT is the
-      # "<namespace>+<robot>" form) with push permission on the repository;
-      # see docs/deploy.md for the one-time setup. Validated here and
-      # passed per-use via --dest-creds in the push step; no login state
-      # is kept, since nothing pushes with podman.
-      - name: Check quay credentials
-        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-        env:
-          QUAY_ROBOT: ${{ secrets.QUAY_ROBOT }}
-          QUAY_TOKEN: ${{ secrets.QUAY_TOKEN }}
-        run: |
-          if [[ -z "${QUAY_ROBOT}" || -z "${QUAY_TOKEN}" ]]; then
-            echo "::error::QUAY_ROBOT / QUAY_TOKEN secrets are not set; cannot publish to quay.io." >&2
-            exit 1
-          fi
-          # Cheap API check so a stale token fails before the build, not
-          # after it; the push step's skopeo copy re-validates per use.
-          code="$(curl -s -o /dev/null -w '%{http_code}' \
-            -u "${QUAY_ROBOT}:${QUAY_TOKEN}" https://quay.io/v2/)"
-          if [[ "${code}" != "200" ]]; then
-            echo "::error::quay.io rejected the robot credentials (HTTP ${code})." >&2
-            exit 1
-          fi
-
       # The build output feeds the rechunk step on publishing runs; pull
       # requests validate the build and stop here. The push below
       # authenticates per-copy with skopeo --dest-creds, so no registry
