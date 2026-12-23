@@ -5,10 +5,8 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/build.yml':
         - 'actions/checkout@v7.0.1'
-        - 'sigstore/cosign-installer@v4.1.4'
-    '.github/workflows/verify-lockfile.yml':
-        - 'actions/checkout@v7.0.1'
         - 'github/gh-actions-lock@verify/v0.5.1'
+        - 'sigstore/cosign-installer@v4.1.4'
 dependencies:
     'actions/checkout@v7.0.1':
         ref: 'v7.0.1'
