@@ -6,7 +6,7 @@
   ],
   "transports": {
     "docker": {
-      "ghcr.io/ubnt-intrepid/blue-ibex": [
+      "quay.io/ubnt-intrepid/blue-ibex": [
         {
           "type": "sigstoreSigned",
           "keyPath": "/etc/pki/containers/blue-ibex.pub",

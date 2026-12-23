@@ -12,7 +12,7 @@ on:
     - cron: "05 10 * * 1"  # Every Monday at 10:05 UTC
 
 # Pull requests build without pushing. Pushes publish only from the default
-# branch, to GHCR alone. Scheduled runs rebuild weekly so the moving tags
+# branch, to quay.io alone. Scheduled runs rebuild weekly so the moving tags
 # keep tracking the pinned base tag's Fedora point updates without a
 # manual push.
 
@@ -20,11 +20,16 @@ env:
   IMAGE_NAME: blue-ibex
   # Publishing registry; a literal, so the name stays in plain sight next
   # to the scope shipped in system_files/etc/containers/policy.json and
-  # registries.d/blue-ibex.yaml.
-  GHCR_IMAGE: ghcr.io/ubnt-intrepid/blue-ibex
+  # registries.d/blue-ibex.yaml. quay.io rather than GHCR: its blob CDN
+  # serves the multi-range requests zstd:chunked partial pulls need
+  # (GHCR answers them 501, measured 2026-12-24), and a single registry
+  # leaves no cross-registry digest agreement to maintain.
+  QUAY_IMAGE: quay.io/ubnt-intrepid/blue-ibex
   # Keep in sync with the Containerfile FROM line: this is where CI reads the
   # base image's version label from (and warms the layer cache for the build).
   BASE_IMAGE: quay.io/fedora/fedora-bootc:45
+  # Pinned chunkah image used to rechunk the build before publishing.
+  CHUNKAH_IMAGE: quay.io/coreos/chunkah:v0.7.1
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -47,11 +52,14 @@ jobs:
     needs: verify-lockfile
     name: Build image
     runs-on: ubuntu-26.04
-    # Generous ceiling: the dnf transaction is the slow part of the build.
-    timeout-minutes: 60
+    # Generous ceiling: publishing runs add the rechunk step on top of
+    # the dnf transaction; pull requests build only and finish well
+    # under it.
+    timeout-minutes: 90
+    # No GHCR package to write to anymore; the quay push authenticates
+    # with the repository's QUAY_* secrets instead of GITHUB_TOKEN.
     permissions:
       contents: read
-      packages: write
 
     steps:
       - name: Checkout
@@ -113,17 +121,34 @@ jobs:
 
           printf 'version=%s\n' "${version}" >> "${GITHUB_OUTPUT}"
 
-      - name: Log in to GHCR
+      # The quay credentials are a robot account (QUAY_ROBOT is the
+      # "<namespace>+<robot>" form) with push permission on the repository;
+      # see docs/deploy.md for the one-time setup. Validated here and
+      # passed per-use via --dest-creds in the push step; no login state
+      # is kept, since nothing pushes with podman.
+      - name: Check quay credentials
         if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          QUAY_ROBOT: ${{ secrets.QUAY_ROBOT }}
+          QUAY_TOKEN: ${{ secrets.QUAY_TOKEN }}
         run: |
-          echo "${GHCR_TOKEN}" | sudo podman login ghcr.io \
-            --username "${GITHUB_ACTOR}" \
-            --password-stdin
+          if [[ -z "${QUAY_ROBOT}" || -z "${QUAY_TOKEN}" ]]; then
+            echo "::error::QUAY_ROBOT / QUAY_TOKEN secrets are not set; cannot publish to quay.io." >&2
+            exit 1
+          fi
+          # Cheap API check so a stale token fails before the build, not
+          # after it; the push step's skopeo copy re-validates per use.
+          code="$(curl -s -o /dev/null -w '%{http_code}' \
+            -u "${QUAY_ROBOT}:${QUAY_TOKEN}" https://quay.io/v2/)"
+          if [[ "${code}" != "200" ]]; then
+            echo "::error::quay.io rejected the robot credentials (HTTP ${code})." >&2
+            exit 1
+          fi
 
-      # The build output is the published image: nothing stands between
-      # build and push.
+      # The build output feeds the rechunk step on publishing runs; pull
+      # requests validate the build and stop here. The push below
+      # authenticates per-copy with skopeo --dest-creds, so no registry
+      # login outlives a single copy.
       - name: Build image
         env:
           TAGS: ${{ steps.tags.outputs.tags }}
@@ -131,7 +156,7 @@ jobs:
           set -euo pipefail
           args=()
           for tag in ${TAGS}; do
-            args+=(-t "${GHCR_IMAGE}:${tag}")
+            args+=(-t "${QUAY_IMAGE}:${tag}")
           done
 
           sudo podman build \
@@ -141,24 +166,143 @@ jobs:
             --file Containerfile \
             .
 
-      # Push to GHCR. The registry stores uploads verbatim (checked while
-      # the dual-registry experiment still ran), so the digest the client
-      # reports is what hosts will verify and cosign signs below.
-      - name: Push image
-        id: push
+      # Rechunk the built image before anything is pushed: re-split the
+      # rootfs into content-based layers grouped by package, so unchanged
+      # packages land in identical layers across builds and `bootc
+      # upgrade` fetches only what actually changed. Pruning /sysroot
+      # makes the published image a plain bootc image (bootc >= 1.1
+      # required to deploy). Publishing runs only: pull requests validate
+      # the build itself. Local podman builds skip this step and stay
+      # OSTree-based. See docs/deploy.md for the mechanics and measured
+      # effect.
+      - name: Rechunk image with chunkah
+        id: rechunk
         if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         env:
           TAGS: ${{ steps.tags.outputs.tags }}
         run: |
           set -euo pipefail
 
-          # Every tag points at the same image, so the digestfile is
+          first_tag="${TAGS%% *}"
+          src="${QUAY_IMAGE}:${first_tag}"
+          # Prefer /mnt: it has more free space than the root disk. The
+          # layout holds ~4 GB of uncompressed layers — the push step
+          # compresses them in one pass, so chunkah does not gzip a
+          # layout that would be read back and compressed anyway.
+          workdir="$(mktemp -d /mnt/chunkah.XXXXXX 2>/dev/null || mktemp -d)"
+
+          # Preserve the image config/labels (including containers.bootc)
+          # minus the OSTree commit metadata a plain image must not claim.
+          sudo podman inspect "${src}" > "${workdir}/config.json"
+
+          sudo podman run --rm \
+            --mount=type=image,src="${src}",destination=/chunkah \
+            --volume "${workdir}:${workdir}:Z" \
+            "${CHUNKAH_IMAGE}" \
+            build \
+              --config "${workdir}/config.json" \
+              --prune /sysroot/ \
+              --max-layers 128 \
+              --label ostree.commit- \
+              --label ostree.final-diffid- \
+              --output "oci:${workdir}/out"
+
+          # chunkah stamps every layer descriptor with informational
+          # org.chunkah.* annotations (component and stability scores for
+          # layer analysis). No consumer on the host side reads them, and
+          # an annotation-free layout keeps the manifest that the push
+          # step rewrites during recompression boring and independent of
+          # chunkah's annotation format. quay serves uploads verbatim
+          # either way, so the pushed digest is the served digest.
+          # chunkah's output files are root-owned, hence the sudo on
+          # every write.
+          for digest in $(jq -r '.manifests[].digest' "${workdir}/out/index.json"); do
+            hex="${digest#sha256:}"
+            blob="${workdir}/out/blobs/sha256/${hex}"
+            new_hex="$(jq -c 'del(.layers[]?.annotations)' "${blob}" | sha256sum | awk '{print $1}')"
+            if [[ "${new_hex}" == "${hex}" ]]; then
+              continue
+            fi
+            jq -c 'del(.layers[]?.annotations)' "${blob}" | sudo tee "${workdir}/out/blobs/sha256/${new_hex}" > /dev/null
+            sudo rm -f "${blob}"
+            new_size="$(stat -c '%s' "${workdir}/out/blobs/sha256/${new_hex}")"
+            jq --arg old "${digest}" --arg new "sha256:${new_hex}" --argjson size "${new_size}" \
+              '(.manifests[] | select(.digest == $old)) |= (.digest = $new | .size = $size)' \
+              "${workdir}/out/index.json" | sudo tee "${workdir}/out/index.json.tmp" > /dev/null
+            sudo mv "${workdir}/out/index.json.tmp" "${workdir}/out/index.json"
+            echo "Stripped layer annotations: ${digest} -> sha256:${new_hex}"
+          done
+
+          printf 'workdir=%s\n' "${workdir}" >> "${GITHUB_OUTPUT}"
+
+      # Push the rechunked layout straight from disk. skopeo compresses
+      # the chunkah layers in a single pass — as zstd:chunked, so
+      # partial pulls can fetch only the changed files inside a changed
+      # layer (quay's CDN serves the multi-range requests that needs) —
+      # and writes the manifest verbatim, so the digestfile digest is
+      # exactly what the registry stores and cosign signs below. quay
+      # serves uploads verbatim, so pushed digest == served digest.
+      - name: Push image
+        id: push
+        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          TAGS: ${{ steps.tags.outputs.tags }}
+          WORKDIR: ${{ steps.rechunk.outputs.workdir }}
+          QUAY_ROBOT: ${{ secrets.QUAY_ROBOT }}
+          QUAY_TOKEN: ${{ secrets.QUAY_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          sudo skopeo --version
+          # Every tag points at the same layout, so the digestfile is
           # stable across the loop.
           for tag in ${TAGS}; do
-            sudo podman push --digestfile /tmp/image-digest "${GHCR_IMAGE}:${tag}"
+            sudo skopeo copy \
+              --dest-creds "${QUAY_ROBOT}:${QUAY_TOKEN}" \
+              --dest-compress-format zstd:chunked \
+              --dest-force-compress-format \
+              --digestfile /tmp/image-digest \
+              "oci:${WORKDIR}/out" \
+              "docker://${QUAY_IMAGE}:${tag}"
           done
 
           printf 'digest=%s\n' "$(sudo cat /tmp/image-digest)" >> "${GITHUB_OUTPUT}"
+
+          # chunkah runs as real root under sudo, so the OCI output it
+          # wrote into the runner-owned workdir is root-owned too.
+          sudo rm -rf "${WORKDIR}"
+          df -h /
+
+      # Retention without a cleanup workflow: quay's only lever is
+      # per-tag expiration (the quay.expires-after label is per-manifest
+      # and would expire `latest` too), so give the immutable pins a
+      # 14-day expiration right after pushing them; quay's garbage
+      # collector then removes expired tags, their manifests, and their
+      # signature attachments. `latest` never expires, and a superseded
+      # build's manifest is collected once `latest` moves off it. A
+      # no-op on plain latest-only pushes.
+      - name: Expire immutable tags
+        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          TAGS: ${{ steps.tags.outputs.tags }}
+          QUAY_ROBOT: ${{ secrets.QUAY_ROBOT }}
+          QUAY_TOKEN: ${{ secrets.QUAY_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          repo="${QUAY_IMAGE#quay.io/}"
+          api="https://quay.io/api/v1/repository/${repo}/tag"
+          expires=$(( $(date +%s) + 14 * 24 * 3600 ))
+
+          for tag in ${TAGS}; do
+            [[ "${tag}" == "latest" ]] && continue
+            curl -fsS --retry 3 -X PUT \
+              -u "${QUAY_ROBOT}:${QUAY_TOKEN}" \
+              -H 'Content-Type: application/json' \
+              -d "{\"expiration\": ${expires}}" \
+              "${api}/${tag}" > /dev/null
+            echo "Set 14-day expiration on ${tag}."
+          done
 
       # Key-based signing. See docs/deploy.md for setup and enforcement.
       - name: Install cosign
@@ -170,7 +314,8 @@ jobs:
       - name: Sign image
         if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          QUAY_ROBOT: ${{ secrets.QUAY_ROBOT }}
+          QUAY_TOKEN: ${{ secrets.QUAY_TOKEN }}
           COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
           COSIGN_PASSWORD: ""
           DIGEST: ${{ steps.push.outputs.digest }}
@@ -178,12 +323,12 @@ jobs:
           set -euo pipefail
 
           if [[ -z "${COSIGN_PRIVATE_KEY}" ]]; then
-            echo "::error::SIGNING_SECRET is not set; cannot sign ${GHCR_IMAGE}@${DIGEST}."
+            echo "::error::SIGNING_SECRET is not set; cannot sign ${QUAY_IMAGE}@${DIGEST}."
             exit 1
           fi
 
-          echo "${GHCR_TOKEN}" | cosign login ghcr.io \
-            --username "${GITHUB_ACTOR}" \
+          echo "${QUAY_TOKEN}" | cosign login quay.io \
+            --username "${QUAY_ROBOT}" \
             --password-stdin
 
           if [[ ! -f cosign.pub ]]; then
@@ -199,10 +344,10 @@ jobs:
             --new-bundle-format=false \
             --use-signing-config=false \
             --key env://COSIGN_PRIVATE_KEY \
-            "${GHCR_IMAGE}@${DIGEST}"
+            "${QUAY_IMAGE}@${DIGEST}"
 
           if [[ -f cosign.pub ]]; then
-            cosign verify --key cosign.pub "${GHCR_IMAGE}@${DIGEST}"
+            cosign verify --key cosign.pub "${QUAY_IMAGE}@${DIGEST}"
           fi
 
       - name: Write summary
@@ -213,7 +358,7 @@ jobs:
           {
             echo "## Built ${IMAGE_NAME}"
             echo ""
-            echo "Image: \`${GHCR_IMAGE}\`"
+            echo "Image: \`${QUAY_IMAGE}\`"
             echo ""
             echo "Tags: \`${TAGS}\`"
             if [[ -n "${DIGEST}" ]]; then

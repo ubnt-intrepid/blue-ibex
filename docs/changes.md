@@ -19,6 +19,7 @@ The full package manifest is `build_files/packages.txt`.
 | OS identity | `os-release` rebranded so GRUB/BLS shows `blue-ibex <version>` | `build_files/build.sh` |
 | Signature enforcement | cosign key and a scoped policy shipped in the image; unsigned updates rejected | [deploy.md](deploy.md) |
 | Base trimming | fedora-bootc's server/cloud baggage dropped: clevis, kdump, sssd domain backends, cloud agents; qemu-user-static kept for cross-arch container dev | `build_files/packages-remove.txt` |
+| Distribution | Published image rechunked into per-package layers (plain bootc format) and pushed as zstd:chunked to quay.io, so upgrades fetch only what changed | [deploy.md](deploy.md) |
 
 The rest of the documentation set:
 

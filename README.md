@@ -19,26 +19,28 @@ layer changes, and where each decision is recorded, is mapped in
 Containerfile              # build entrypoint: FROM fedora-bootc:<major>, runs build.sh
 build_files/               # build.sh, packages.txt, packages-remove.txt
 system_files/              # copied over package defaults, by absolute path
-.github/workflows/         # build, registry cleanup, lockfile verification
+.github/workflows/         # build, lockfile verification
 cosign.pub                 # signature verification key shipped in the image
 docs/                      # deep dives; changes.md is the index
 ```
 
-Every build is published to `ghcr.io/ubnt-intrepid/blue-ibex` under a
-single tag set: `:latest` moves with every build; `:YYYYMMDD` / `:<sha>`
-immutable tags are added on manual workflow runs. The `:sway` tag of
-the earlier per-profile layout is retired and superseded by `:latest` —
-selecting a window manager is a login-time choice, not a
-deployment-time one.
+Every publishing build is rechunked into per-package layers and pushed
+to `quay.io/ubnt-intrepid/blue-ibex` under a single tag set: `:latest`
+moves with every build; `:YYYYMMDD` / `:<sha>` immutable tags are added
+on manual workflow runs. The `:sway` tag of the earlier per-profile
+layout is retired and superseded by `:latest` — selecting a window
+manager is a login-time choice, not a deployment-time one.
 
 ## Deploying to a host
 
 > These commands change the booted OS. Reboot afterwards; a rollback
 > entry is kept automatically.
 
-The published image carries the base image's OSTree layering; deploy
-with `bootc` (shipped by every Fedora Atomic release since F41), and
-`rpm-ostree` can consume it too. The registry is public, so hosts need
+The published image is a plain bootc image, re-split into per-package
+layers so upgrades fetch only what changed
+([docs/deploy.md](docs/deploy.md)); deploy with `bootc`
+(shipped by every Fedora Atomic release since F41), and `rpm-ostree`
+can consume it too. The registry is public, so hosts need
 no registry login. CI rebuilds weekly against the pinned Fedora
 release tag, so hosts pick up Fedora point updates (kernel, firmware,
 security fixes) with `bootc upgrade` without manual pushes; Fedora
@@ -46,7 +48,7 @@ release bumps are a one-line `FROM` tag change (see
 [AGENTS.md](AGENTS.md)).
 
 ```bash
-sudo bootc switch ghcr.io/ubnt-intrepid/blue-ibex:latest
+sudo bootc switch quay.io/ubnt-intrepid/blue-ibex:latest
 sudo systemctl reboot
 ```
 

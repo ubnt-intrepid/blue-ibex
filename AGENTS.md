@@ -9,9 +9,9 @@ change, verify it locally, and what CI does with the result.
 
 - CI (`.github/workflows/build.yml`) is the canonical build path; local
   builds exist for verification only.
-- Pull requests build but push and sign nothing. Pushes to `main` and
-  the weekly schedule build, publish, and sign; hosts pick the result
-  up with `bootc upgrade`.
+- Pull requests build but rechunk, push, and sign nothing. Pushes to
+  `main` and the weekly schedule build, rechunk, publish, and sign;
+  hosts pick the result up with `bootc upgrade`.
 - Runners are `x86_64`; build on the architecture you will boot.
 
 ## Repository map
@@ -24,7 +24,7 @@ change, verify it locally, and what CI does with the result.
 | `build_files/packages-remove.txt` | Base-image packages to remove. Names the base no longer ships are skipped, not fatal. |
 | `system_files/` | Files copied over the package defaults by absolute path (`system_files/etc/foo.conf` → `/etc/foo.conf`). Shipped without comments; the decisions behind them live in `docs/` (docs/changes.md maps each area to its record). |
 | `cosign.pub` | Signature verification key, shipped in the image; the build fails without it. |
-| `.github/workflows/` | Build, registry cleanup, lockfile verification. |
+| `.github/workflows/` | Build and lockfile verification. |
 
 ## Documentation rules
 
@@ -210,12 +210,14 @@ systemctl status nix-daemon.service
 nix store info                                    # as any user: "Store URL: daemon"
 ```
 
-CI output is format-identical to a local build: the base image's
-OSTree layering, deployable with `bootc` and consumable by
-`rpm-ostree`. The bytes of packages removed from the base ship again
-in the base's layers, but the removal list is deliberately thin
-(~13 MB) since the qemu-user-static family is kept for cross-arch
-container dev.
+CI publishes a different format from a local build: the rechunk step
+prunes `/sysroot` and re-splits the rootfs into per-package layers, so
+the published image is plain (non-OSTree) — deployable with `bootc`
+1.1+ and consumable by `rpm-ostree`, but not byte-comparable to a
+local layered build. Unchanged packages reuse identical layers across
+builds, and removed-package bytes stop shipping in the published
+image. The mechanics and measured effect live in
+[docs/deploy.md](docs/deploy.md).
 
 ## Emergency deploy without registry access
 
