@@ -3,8 +3,10 @@
 #
 # The image ships one desktop; additional window managers (if ever added)
 # are installed here too and started from the console login, not built
-# as separate image variants. Optional GUI helpers are grouped at the end
-# so they are easy to remove for a leaner image.
+# as separate image variants. Blocks are grouped by role; the removable
+# tail — optional GUI helpers and the Quickshell trial — sits at the end,
+# so trimming the image to something leaner is a matter of deleting from
+# the bottom.
 
 # Security keys and authentication
 pam-u2f
@@ -100,9 +102,10 @@ playerctl
 polkit
 pulseaudio-utils
 wl-clipboard
-xdg-desktop-portal-gtk
 xdg-user-dirs
 xorg-x11-server-Xwayland
+# gvfs backends used by portals and applications; brings udisks2 with it
+gvfs
 
 # Hardware and system integration
 bolt
@@ -190,10 +193,8 @@ pciutils
 # nm-connection-editor, pamixer with pavucontrol (Sway volume keybinds),
 # podman-tui with the podman stack behind podman-compose, and lazygit
 # with the git CLI the chezmoi workflow already requires. The rest fill
-# gaps with no shipped counterpart: gdu (interactive disk-usage analysis),
-# nload/iftop (per-interface and per-connection traffic), nvtop (GPU
-# monitoring). nvtop rode the uBlue base — pre-migration deployments
-# still carry it — so this pin keeps it across the base switch.
+# gaps with no shipped counterpart: gdu (interactive disk-usage analysis)
+# and nload/iftop (per-interface and per-connection traffic).
 NetworkManager-tui
 pamixer
 podman-tui
@@ -201,7 +202,6 @@ lazygit
 gdu
 nload
 iftop
-nvtop
 
 # Container tooling; podman itself ships in the base image.
 podman-compose
@@ -225,23 +225,6 @@ nix
 nix-daemon
 nix-legacy
 
-# gvfs backends used by portals and applications
-gvfs
-
-# Optional desktop utilities.
-# These are compositor-independent GUI helpers. Remove the ones you do not use
-# to keep the common layer smaller.
-blueman
-# File manager; uses the gvfs/udisks stack already included above.
-nautilus
-network-manager-applet
-# Connection editing dialogs used by network-manager-applet.
-nm-connection-editor
-pavucontrol
-# Keyboard-driven document viewer, plus its PDF backend.
-zathura
-zathura-pdf-poppler
-
 # Sway session and Fedora's recommended configuration. The WM is chosen
 # by which session command the user runs at the console (see AGENTS.md
 # for the provisional launcher), not a build-time variant; any additional
@@ -259,19 +242,44 @@ foot
 rofi
 dunst
 grim
-kanshi
 slurp
 wev
 wlr-randr
-wlsunset
+# Dynamic display profiles for the dock / external-monitor setups; profiles
+# are host-specific, so nothing ships in system_files/. Wiring is user-side
+# too: kanshi reads only ~/.config/kanshi/config (no /etc/xdg fallback) and
+# exits with an error when it is missing, so enabling the shipped user unit
+# globally would leave a restart-looping failed unit for every user without
+# profiles. Users write their profiles and run
+# `systemctl --user enable kanshi.service`; the unit binds to
+# graphical-session.target, so it keeps working under any future WM.
+kanshi
 
-# Portal backend for wlroots-based compositors
+# Desktop portal backends. The xdg-desktop-portal daemon is a hard
+# dependency of both backends and rides in transitively. The gtk backend
+# serves the compositor-agnostic interfaces (file chooser, settings); the
+# wlr backend provides screenshot and screencast for wlroots compositors
+# and is the Sway-specific half — a second WM outside the wlroots family
+# would need its own backend added here.
+xdg-desktop-portal-gtk
 xdg-desktop-portal-wlr
 
 # Shell icons: Font Awesome 7 Solid, referenced by name in
 # /etc/xdg/waybar/style.css. A weak dependency of waybar in Fedora; pinned
 # so the themed bar cannot lose its icons silently.
 fontawesome-7-free-fonts
+
+# Optional desktop utilities.
+# These are compositor-independent GUI helpers. Remove the ones you do not use
+# to keep the common layer smaller.
+blueman
+# File manager; rides on the gvfs stack pinned above, which brings
+# udisks2 with it.
+nautilus
+network-manager-applet
+# Connection editing dialogs used by network-manager-applet.
+nm-connection-editor
+pavucontrol
 
 # Quickshell, on trial. Nothing in the image uses it yet — no session
 # wiring and no system config ship with it — the packages are here only

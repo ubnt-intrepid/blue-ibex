@@ -15,14 +15,36 @@
 # never shipped them, so they only ever printed skip lines in the build
 # log (verified against fedora-bootc 45, 2026-12).
 
-# Deliberately NOT removed: the qemu-user-static family (~175 MB against
-# fedora-bootc 45). Nothing it ships runs as a daemon; the user-mode
-# emulators enable cross-architecture container development (podman
-# build/run --platform linux/arm64 and friends), and the boot wiring is
-# the base's own: each subpackage drops an F-flag config into
-# /usr/lib/binfmt.d, systemd-binfmt.service is pulled by sysinit.target,
-# and the binfmt_misc module ships in kernel-modules-core. The bytes are
-# the price of a working binfmt path out of the box.
+# Cross-architecture user-mode emulators, ~175 MB installed against
+# fedora-bootc 45. Kept at the migration for cross-arch container
+# development (podman build/run --platform linux/arm64 via binfmt_misc
+# configs the subpackages drop into /usr/lib/binfmt.d); that use never
+# materialized, so the whole family goes. The removal is unobstructed:
+# the bare qemu-user-static name is a license-only metapackage pulling
+# the arch subpackages, containers-common-extra only Recommends the
+# family, and its conditional Requires on aarch64/arm/x86 applies only
+# under fedora-release-identity-server, which fedora-bootc does not
+# ship. With the subpackages gone, /usr/lib/binfmt.d is empty and
+# systemd-binfmt has nothing to register; reinstalling one arch
+# subpackage later restores that path.
+qemu-user-static
+qemu-user-static-aarch64
+qemu-user-static-alpha
+qemu-user-static-arm
+qemu-user-static-hexagon
+qemu-user-static-hppa
+qemu-user-static-loongarch64
+qemu-user-static-m68k
+qemu-user-static-microblaze
+qemu-user-static-mips
+qemu-user-static-or1k
+qemu-user-static-ppc
+qemu-user-static-riscv
+qemu-user-static-s390x
+qemu-user-static-sh4
+qemu-user-static-sparc
+qemu-user-static-x86
+qemu-user-static-xtensa
 
 # Network-bound disk unlocking (Clevis/Jose). The unattended unlock on
 # this host is a systemd TPM2 token handled inside systemd-cryptsetup —
@@ -46,18 +68,38 @@ kdump-utils
 kexec-tools
 makedumpfile
 
-# Enterprise domain integration (FreeIPA / AD / LDAP). This is a personal,
-# single-user machine. sssd-common stays: nothing here requires the
-# remote backends, and the local stack is small.
+# Enterprise domain integration (FreeIPA / AD / LDAP) — a personal,
+# single-user machine. Only the remote backends were dropped at first;
+# the local stack that stayed turned out to be dead weight too: sssd
+# never ran (no domains configured), nothing outside the stack requires
+# what remained, and neither nsswitch.conf nor any PAM file references
+# sss — local logins go through the plain files provider. The remaining
+# sssd-* packages require one another, so they leave in this single
+# transaction.
 sssd-ad
 sssd-common-pac
 sssd-ipa
 sssd-krb5
+sssd-krb5-common
 sssd-ldap
+sssd-client
+sssd-common
+sssd-nfs-idmap
 libipa_hbac
 adcli
 adcli-selinux
 realmd
+
+# SSH server only. A client machine with no plans to accept inbound
+# SSH. The client stack stays: openssh-clients, and the openssh
+# subpackage it requires — on F45 that name carries the common files
+# and both clients and server depend on it, so it must not be listed
+# here or the client goes with it. The base ships sshd disabled, so
+# removing the server is byte weight plus a guarantee that no future
+# compose can preset-enable the daemon. The emergency deploy in
+# AGENTS.md pipes the image into root's podman storage
+# (podman save | sudo podman load) for exactly this reason.
+openssh-server
 
 # Cloud provisioning and agents.
 WALinuxAgent-udev

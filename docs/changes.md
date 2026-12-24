@@ -9,6 +9,7 @@ The full package manifest is `build_files/packages.txt`.
 | Area | Change | Recorded in |
 |---|---|---|
 | Desktop | Sway built on Fedora's `sway-config-fedora` defaults (waybar, foot, rofi, dunst) | `build_files/packages.txt` |
+| Display profiles | `kanshi` shipped; profiles and the user unit are an explicit day-2 host operation, nothing wired system-side | [kanshi.md](kanshi.md) |
 | Login | kmscon console on VT 1 (F45 base default) with `pam_oo7` keyring unlock; sway starts from there via `kmscon-launch-gui` (provisional) | [console.md](console.md) |
 | Japanese input | `fcitx5` + `fcitx5-skk`, autostarted; new users get SKK as the default | [fcitx.md](fcitx.md) |
 | Keyboard | `jp106` with Caps Lock remapped to Control, console and X11/Wayland alike | [japanese-keyboard.md](japanese-keyboard.md) |
@@ -18,7 +19,7 @@ The full package manifest is `build_files/packages.txt`.
 | Package manager | Nix (multi-user daemon, Fedora RPM): flake devshells and per-user profile packages for every user; store on a `/var/nix` bind mount, daemon service enabled (socket activation rejected under enforcing SELinux) | [nix.md](nix.md) |
 | OS identity | `os-release` rebranded so GRUB/BLS shows `blue-ibex <version>` | `build_files/build.sh` |
 | Signature enforcement | cosign key and a scoped policy shipped in the image; unsigned updates rejected | [deploy.md](deploy.md) |
-| Base trimming | fedora-bootc's server/cloud baggage dropped: clevis, kdump, sssd domain backends, cloud agents; qemu-user-static kept for cross-arch container dev | `build_files/packages-remove.txt` |
+| Base trimming | fedora-bootc's server/cloud baggage dropped: clevis, kdump, the sssd stack, sshd (outbound ssh stays), cloud agents, and the qemu-user-static family (cross-arch container use never materialized) | `build_files/packages-remove.txt` |
 | Distribution | Published image rechunked into per-package layers (plain bootc format) and pushed as zstd:chunked to quay.io, so upgrades fetch only what changed | [deploy.md](deploy.md) |
 
 The rest of the documentation set:
