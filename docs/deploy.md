@@ -5,8 +5,9 @@ consume its output with `bootc` (the host-side commands live in
 [README.md](../README.md)). This document records the pipeline end to
 end: triggers and runner constraints, the actions lockfile, the rechunk
 step, the quay repository, cosign signing and the signature enforcement
-shipped inside the image, registry retention, and moving a host between
-registries — the parts that are easy to forget between edits.
+shipped inside the image, registry retention, moving a host between
+registries, and the registry-free emergency deploy — the parts that
+are easy to forget between edits.
 
 ## Triggers
 
@@ -308,6 +309,24 @@ that gap manually, once:
 `bootc rollback` remains available throughout, and the old GHCR
 package keeps its last builds pullable by digest — it is no longer
 published; it is the migration's rollback floor.
+
+## Emergency deploy without registry access
+
+`bootc` can switch to an image already present in `containers-storage`,
+so no registry is needed. `bootc` runs as root and reads **root's**
+container storage, so either build as root or move the image over
+first. There is no sshd on this host (openssh-server is removed), so
+the move is an archive piped into root's podman:
+
+```bash
+# Move the image from your user's storage into root's storage
+podman save localhost/blue-ibex:latest | sudo podman load
+
+# Or simply build as root: sudo podman build -t localhost/blue-ibex:latest .
+
+sudo bootc switch --transport containers-storage localhost/blue-ibex:latest
+sudo systemctl reboot
+```
 
 ## Registry retention
 

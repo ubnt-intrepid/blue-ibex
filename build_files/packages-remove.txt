@@ -96,8 +96,8 @@ realmd
 # and both clients and server depend on it, so it must not be listed
 # here or the client goes with it. The base ships sshd disabled, so
 # removing the server is byte weight plus a guarantee that no future
-# compose can preset-enable the daemon. The emergency deploy in
-# AGENTS.md pipes the image into root's podman storage
+# compose can preset-enable the daemon. The emergency deploy
+# (docs/deploy.md) pipes the image into root's podman storage
 # (podman save | sudo podman load) for exactly this reason.
 openssh-server
 

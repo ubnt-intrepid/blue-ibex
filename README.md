@@ -70,8 +70,10 @@ Details: [docs/deploy.md](docs/deploy.md).
 
 - [docs/changes.md](docs/changes.md) — what the image changes, and the
   index mapping every area to its owning document.
-- [AGENTS.md](AGENTS.md) — how to change the image: packages, config,
-  window managers, local verification builds, emergency deploys.
+- [AGENTS.md](AGENTS.md) — the working rules for this repository:
+  where each kind of change goes and the documentation conventions.
+  The local verification checklists live in
+  [docs/verification.md](docs/verification.md).
 - [docs/homed.md](docs/homed.md) — creating interactive users with
   systemd-homed (day-2 host operation).
 

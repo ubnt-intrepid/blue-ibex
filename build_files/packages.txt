@@ -226,9 +226,10 @@ nix-daemon
 nix-legacy
 
 # Sway session and Fedora's recommended configuration. The WM is chosen
-# by which session command the user runs at the console (see AGENTS.md
-# for the provisional launcher), not a build-time variant; any additional
-# window manager's packages belong in this list too.
+# by which session command the user runs at the console (see
+# docs/console.md for the provisional launcher), not a build-time
+# variant; any additional window manager's packages belong in this list
+# too.
 sway
 sway-config-fedora
 sway-systemd

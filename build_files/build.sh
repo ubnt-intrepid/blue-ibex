@@ -210,7 +210,11 @@ dconf update
 # drm module to simpledrm; without it the generic drm module would ship
 # every KMS driver and ~140 MB of GPU firmware (three quarters of it
 # NVIDIA GSP firmware for nouveau) for no visual gain on this host, since
-# native amdgpu KMS takes over in the real root anyway. The system_files
+# native amdgpu KMS takes over in the real root anyway. At runtime
+# plymouthd also renders the LUKS prompt on simpledrm — safe here
+# because the TPM2 token unlocks unattended and the prompt only appears
+# as a fallback (the plymouth package's default is to avoid simpledrm
+# whenever a prompt may appear). The system_files
 # copy above must therefore precede this step. Network-root support is
 # absent because packages-remove.txt drops dracut-network before this
 # step (local NVMe root only). 50-bootc-clevis.conf goes the same way: it
@@ -396,7 +400,7 @@ rebrand_os_release
 # remains kmsconvt@'s built-in OnFailure fallback. The login stack
 # (keyring unlock) is ours: see docs/console.md. sway
 # starts from the console with `kmscon-launch-gui start-sway` —
-# provisional until a session picker exists; see AGENTS.md.
+# provisional until a session picker exists; see docs/console.md.
 systemctl set-default multi-user.target
 
 # Multi-user Nix: /nix is the bind mount nix.mount layers over /var/nix

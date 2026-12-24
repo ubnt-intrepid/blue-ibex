@@ -31,8 +31,8 @@ the `jp106.map.gz` it derives from. The bare-name lookup in
 `/etc/vconsole.conf` reaches this directory the same way it finds
 `jp106` itself. `kbd-misc` is pinned in `build_files/packages.txt`, and
 a future kbd data relocation breaks `loadkeys -b jp106-nocaps` (the
-AGENTS.md container verification) loudly instead of the console
-silently reverting to the default layout.
+container check in [verification.md](verification.md)) loudly instead
+of the console silently reverting to the default layout.
 
 ## Precedence notes
 

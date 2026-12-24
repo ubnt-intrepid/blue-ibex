@@ -24,8 +24,9 @@ The full package manifest is `build_files/packages.txt`.
 
 The rest of the documentation set:
 
-- [AGENTS.md](../AGENTS.md) — working on this repository: packages,
-  config, window managers, local verification builds, emergency
-  deploys.
+- [AGENTS.md](../AGENTS.md) — the working rules for this repository:
+  where each kind of change goes and the documentation conventions.
+- [verification.md](verification.md) — the local build and the
+  container/host checklists that verify a change before pushing.
 - [homed.md](homed.md) — creating interactive users with systemd-homed
   (day-2 host operation; the image does not enable homed yet).
