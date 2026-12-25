@@ -41,6 +41,12 @@ env HOME=/tmp/fresh fc-list | grep -i moralerspace
 # stash + session auto_start), and the console appearance is ours.
 grep pam_oo7 /etc/pam.d/login
 cat /etc/kmscon/kmscon.conf
+# YubiKey login factor (docs/users.md): the module and the enrollment
+# tool ride in, and the console login substacks password-auth (the
+# PIN-requiring variant). The authselect wiring itself is day-2 host
+# state, invisible to a container.
+grep 'substack *password-auth' /etc/pam.d/login
+rpm -q pam-u2f pamu2fcfg
 # SELinux tools for host-side policy state (docs/nix.md).
 rpm -q policycoreutils-python-utils libselinux-utils
 # Multi-user Nix (docs/nix.md): the daemon set rides in, and the

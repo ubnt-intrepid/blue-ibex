@@ -74,6 +74,8 @@ Details: [docs/deploy.md](docs/deploy.md).
   where each kind of change goes and the documentation conventions.
   The local verification checklists live in
   [docs/verification.md](docs/verification.md).
+- [docs/users.md](docs/users.md) — creating interactive users and the
+  pam-u2f YubiKey login factor (day-2 host operation).
 
 ## License
 

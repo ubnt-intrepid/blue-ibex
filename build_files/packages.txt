@@ -8,7 +8,9 @@
 # so trimming the image to something leaner is a matter of deleting from
 # the bottom.
 
-# Security keys and authentication
+# Security keys and authentication. pam-u2f and pamu2fcfg carry the
+# YubiKey login factor; the wiring and enrollment are day-2 host
+# state (docs/users.md).
 pam-u2f
 pamu2fcfg
 yubikey-manager
