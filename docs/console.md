@@ -25,20 +25,28 @@ live. Per-host override: edit the file; kmscon rereads it when
 ## The login stack
 
 `system_files/etc/pam.d/login` is the distribution's `/etc/pam.d/login`
-as shipped by the `util-linux` package, plus two lines that took over
-from the retired greeter's stack — greetd's RPM shipped them in
-`/usr/lib/pam.d/greetd`, and nothing else delivers the login password
-to the user's oo7 keyring daemon:
+as shipped by the `util-linux` package, with three deviations: the
+`auth` substack points at `password-auth` instead of `system-auth`, and
+two lines took over from the retired greeter's stack — greetd's RPM
+shipped them in `/usr/lib/pam.d/greetd`, and nothing else delivers the
+login password to the user's oo7 keyring daemon:
 
 - `-auth optional pam_oo7.so` stashes the entered password;
 - `-session optional pam_oo7.so auto_start` forwards it, unlocking the
   Secret Service at console login.
 
+The substack swap carries the YubiKey policy: the console login — and
+swaylock, which includes this stack — authenticates through
+`password-auth`, whose `pam_u2f` line requires the FIDO2 PIN, while
+everything else (`sudo`, `su`, `vlock`…) includes `system-auth` and
+stays touch-only. The stacks themselves are day-2 host state managed
+by authselect; [users.md](users.md) owns them and the key enrollment.
+
 swaylock includes this stack for authentication only and never runs
 the session rules, so unlocking the screen cannot touch the keyring.
-Keep everything except the two `pam_oo7` lines byte-identical to the
-distribution file so upgrades stay diffable; re-sync when the
-`util-linux` package changes the original.
+Keep everything except the substack swap and the two `pam_oo7` lines
+byte-identical to the distribution file so upgrades stay diffable;
+re-sync when the `util-linux` package changes the original.
 
 ## Scope of /etc/vconsole.conf
 

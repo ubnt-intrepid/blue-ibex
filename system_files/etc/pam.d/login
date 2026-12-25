@@ -1,5 +1,5 @@
 #%PAM-1.0
-auth       substack     system-auth
+auth       substack     password-auth
 -auth      optional     pam_oo7.so
 auth       include      postlogin
 account    required     pam_nologin.so

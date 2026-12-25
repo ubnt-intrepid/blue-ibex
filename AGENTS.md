@@ -60,7 +60,8 @@ the result. The verification checklists live in
   `~/.config/sway/config.d/` and win on file-name collision.
 - **Console login**: [docs/console.md](docs/console.md) covers the
   stack — the base-enabled `kmsconvt@tty1` with its `getty@tty1`
-  fallback, the `pam_oo7` keyring lines in `/etc/pam.d/login`, and the
+  fallback, the `pam_oo7` keyring lines and the `password-auth`
+  substack in `/etc/pam.d/login`, and the
   `kmscon-launch-gui start-sway` handoff (provisional until a session
   picker exists).
 - **Enable a service**: add `systemctl enable <unit>` to
