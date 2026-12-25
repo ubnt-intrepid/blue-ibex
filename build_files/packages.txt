@@ -22,14 +22,22 @@ opensc
 gnupg2-scdaemon
 pam_yubico
 
-# Console login. F45's UseKmsconVTConsole system-wide change ships kmscon
-# in the fedora-bootc base and enables kmsconvt@tty1 from the base's
-# /etc, replacing both the greeter and the plain getty; greetd/tuigreet
-# are retired. kmscon runs /bin/login, whose auth stack this image
-# routes through password-auth (system_files/etc/pam.d/login,
-# docs/console.md). Pinning
-# kmscon is deliberate: the whole login flow now rides on the base
-# shipping it, so a base change cannot silently drop the console.
+# Login front-end: greetd with tuigreet on VT 1. tuigreet relays the
+# PAM conversation greetd runs — the pam_u2f cue and PIN prompts
+# included (docs/users.md) — and lists sessions from
+# /usr/share/wayland-sessions, which is what makes selecting a window
+# manager a login-time choice. The wiring (config, PAM deltas, the
+# tuigreet cache dir): docs/login.md.
+greetd
+tuigreet
+# The VT console behind everything: F45's UseKmsconVTConsole ships
+# kmscon in the fedora-bootc base and wires logind's autovt@.service to
+# kmsconvt@.service, so VT 2 and up spawn the kmscon console on demand
+# — the rescue path when the greeter is down, and a real console for
+# anyone who wants one. kmsconvt@tty1 itself is disabled by build.sh in
+# favor of greetd. Pinning kmscon is deliberate: this fallback rides on
+# the base shipping it, so a base change cannot silently drop the
+# console.
 # kmscon-freetype renders the console through fontconfig (see
 # /etc/kmscon/kmscon.conf: Moralerspace Argon HW, CJK-capable); the base
 # does not carry it, and without it kmscon falls back to the packaged
@@ -228,10 +236,9 @@ nix-daemon
 nix-legacy
 
 # Sway session and Fedora's recommended configuration. The WM is chosen
-# by which session command the user runs at the console (see
-# docs/console.md for the provisional launcher), not a build-time
-# variant; any additional window manager's packages belong in this list
-# too.
+# at the greeter's session picker over /usr/share/wayland-sessions
+# (docs/login.md), not a build-time variant; any additional window
+# manager's packages belong in this list too.
 sway
 sway-config-fedora
 sway-systemd
@@ -271,7 +278,7 @@ xdg-desktop-portal-wlr
 # enabled globally by build.sh, so the keyring unlocks at session start
 # from a TPM-sealed per-user credential — PAM plays no part, which is
 # what keeps the keyring working through passwordless YubiKey logins
-# (docs/console.md). oo7-portal serves the Secret interface to sandboxed
+# (docs/login.md). oo7-portal serves the Secret interface to sandboxed
 # apps; a weak dep of oo7-daemon behind xdg-desktop-portal, pinned like
 # the others.
 oo7-daemon

@@ -7,9 +7,10 @@ The image is a thin customization layer on top of the official Fedora
 bootc base (`quay.io/fedora/fedora-bootc:45` — kernel, boot chain,
 NetworkManager, podman, no desktop environment): the whole OS is defined
 in this repository instead of being tweaked on the machine by hand. Sway
-is the window manager shipped today; it starts from a console login
-(kmscon) with a provisional launcher, so more window managers can be
-added to the same image rather than built as separate variants. What the
+is the window manager shipped today; it starts from a greetd/tuigreet
+login whose session picker lists every window manager the image
+carries, so more can be added to the same image rather than built as
+separate variants. What the
 layer changes, and where each decision is recorded, is mapped in
 [docs/changes.md](docs/changes.md).
 

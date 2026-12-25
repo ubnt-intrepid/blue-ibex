@@ -393,15 +393,17 @@ rebrand_os_release() {
 
 rebrand_os_release
 
-# Boot to the console and log in there. F45's UseKmsconVTConsole
-# system-wide change ships kmscon in the fedora-bootc base and enables
-# kmsconvt@tty1 from the base's own /etc, so the image needs no
-# display-manager.service and no enable call of its own; getty@tty1
-# remains kmsconvt@'s built-in OnFailure fallback. The login stack
-# (keyring unlock) is ours: see docs/console.md. sway
-# starts from the console with `kmscon-launch-gui start-sway` —
-# provisional until a session picker exists; see docs/console.md.
-systemctl set-default multi-user.target
+# Boot to the greeter: greetd on VT 1 with tuigreet; docs/login.md owns
+# the whole login story. Enabling greetd installs the
+# display-manager.service alias that graphical.target wants, and the
+# unit itself conflicts getty@tty1 and kmsconvt@tty1 — but the base
+# enables kmsconvt@tty1 from its own /etc, so disable it explicitly
+# here for a clean handover. VT 2 and up still spawn the kmscon console
+# on demand through logind's autovt wiring (the base's /etc again),
+# which is the rescue path when the greeter is down.
+systemctl enable greetd.service
+systemctl disable kmsconvt@tty1.service
+systemctl set-default graphical.target
 
 # Multi-user Nix: /nix is the bind mount nix.mount layers over /var/nix
 # (composefs cannot host a persistent toplevel /nix), var-nix.service
@@ -423,7 +425,7 @@ systemctl enable nix-daemon.service
 # and with it the keyring unlock — is up at every session start. The
 # unit is also D-Bus-activated on org.freedesktop.secrets, so the
 # enable is a timing choice, not a functional one: with it, the
-# TPM-sealed user credential (docs/console.md) unlocks the keyring
+# TPM-sealed user credential (docs/login.md) unlocks the keyring
 # before the first client asks; without it, the first Secret Service
 # client triggers the same unlock a moment later. Harmless for users
 # without a credential — the daemon then starts locked and prompts on

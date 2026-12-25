@@ -58,12 +58,12 @@ the result. The verification checklists live in
 - **Sway defaults**: `system_files/etc/sway/config.d/*.conf`, loaded
   via Fedora's layered include. Per-user overrides belong in
   `~/.config/sway/config.d/` and win on file-name collision.
-- **Console login**: [docs/console.md](docs/console.md) covers the
-  stack — the base-enabled `kmsconvt@tty1` with its `getty@tty1`
-  fallback, the `password-auth` substack in `/etc/pam.d/login`, the
-  oo7 keyring unlock from a TPM-sealed user credential, and the
-  `kmscon-launch-gui start-sway` handoff (provisional until a session
-  picker exists).
+- **Login front-end**: [docs/login.md](docs/login.md) covers the stack —
+  greetd + tuigreet on VT 1 with the session picker over
+  `/usr/share/wayland-sessions`, the `password-auth` substack in
+  `/etc/pam.d/greetd` and `/etc/pam.d/login`, the oo7 keyring unlock
+  from a TPM-sealed user credential, and the kmscon console fallback on
+  VT 2 and up.
 - **Enable a service**: add `systemctl enable <unit>` to
   `build_files/build.sh` (the same offline mechanism the
   `bootc-fetch-apply-updates.timer` disable at the end uses).
@@ -87,13 +87,10 @@ the result. The verification checklists live in
   1. Append its packages to `build_files/packages.txt`.
   2. Ship its config under `system_files/`.
   3. Give it a launcher that applies `/etc/environment.d/` the way
-     Fedora's `start-sway` does for Sway, and start it from the console
-     login as `kmscon-launch-gui <launcher>` — the handoff that asks
-     kmscon to release the GPU is mandatory; starting the compositor
-     directly dies with `Device or resource busy` on the DRM node. A
-     `system_files/usr/share/wayland-sessions/<name>.desktop` entry is
-     inert today (no greeter reads it) but is the natural metadata for
-     the future picker; ship it anyway.
+     Fedora's `start-sway` does for Sway, and point a
+     `system_files/usr/share/wayland-sessions/<name>.desktop` entry at
+     it — tuigreet lists these entries, so the window manager becomes a
+     login-time choice (docs/login.md owns the greeter).
   4. Make sure `fcitx5` still autostarts in that session; the Sway path
      relies on sway-systemd's XDG autostart handling, and without the
      environment.d import theming and fcitx5 silently break in the new

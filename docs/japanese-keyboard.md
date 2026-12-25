@@ -9,7 +9,7 @@ own config:
 |---|---|---|
 | Sway | `/etc/sway/config.d/10-keyboard.conf` (`xkb_layout`/`xkb_model`/`xkb_options`) | `~/.config/sway/config.d/10-keyboard.conf` |
 | X11 / XWayland | `/etc/X11/xorg.conf.d/00-keyboard.conf` | per host: edit the file |
-| kmscon console | `xkb-*` in `/etc/kmscon/kmscon.conf` | per host: edit the file and restart `kmsconvt@ttyX` ([console.md](console.md)) |
+| kmscon console (VT 2+ fallback) | `xkb-*` in `/etc/kmscon/kmscon.conf` | per host: edit the file and restart `kmsconvt@ttyX` ([login.md](login.md)) |
 | Kernel TTY (early boot, LUKS prompt, getty fallback) | `KEYMAP=jp106-nocaps` in `/etc/vconsole.conf` | per host: edit the file (localed rewrites it when the console keymap is changed from the desktop) |
 
 ## The custom TTY keymap

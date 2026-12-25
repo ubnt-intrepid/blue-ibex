@@ -3,12 +3,13 @@
 Operational summary: interactive users on a deployed host are classic
 accounts — `useradd`, home under `/var/home` (the base ships `/home`
 as a symlink to it), records in `/etc/passwd`. The login factor is a
-YubiKey through `pam_u2f`: PIN plus touch at the console and at
-swaylock, a plain touch for `sudo` and friends, the password always as
-the fallback. The image ships the tools (`pam-u2f`, `pamu2fcfg`) and
-the console login's route into the factor — its auth substack
-([console.md](console.md)); the authselect wiring and the key mapping
-are day-2 host state under `/etc`.
+YubiKey through `pam_u2f`: PIN plus touch at the greeter, swaylock and
+the console fallback, a plain touch for `sudo` and friends, the
+password always as the fallback. The image ships the tools
+(`pam-u2f`, `pamu2fcfg`) and the routes into the factor — the PAM
+files of the greeter and the login stack ([login.md](login.md)); the
+authselect wiring and the key mapping are day-2 host state under
+`/etc`.
 
 ## Design
 
@@ -19,7 +20,7 @@ are day-2 host state under `/etc`.
 | `local` as the profile base, not Fedora's default `sssd` | The image removes the sssd stack (`build_files/packages-remove.txt`); the default profile would manage PAM for a service that does not exist. |
 | A custom profile copy, not `authselect enable-feature` on a stock one | The stock `with-pam-u2f` line is fixed at `pam_u2f.so cue` — authselect features take no parameters. The central authfile and the PIN requirement are edits to the profile's own templates. |
 | Central authfile `/etc/u2f_mappings/u2f_keys` | Enrollment is a root operation, and the factor must not live inside data a user could re-provision. pam_u2f(8) warns against authfiles in encrypted homes — the mapping must be readable before login — and absolute paths are opened as root, which is what makes a pre-authentication read of an `/etc` file work. |
-| PIN at the console and swaylock, touch elsewhere | The console is the machine's entry point and takes the extra step — PIN prompts render fine on kmscon, verified on this host. `sudo`, `su`, `chsh`, `vlock` stay at a touch so the PIN is not retyped all day. The split rides on the image's `/etc/pam.d/login`, whose auth substack points at `password-auth` ([console.md](console.md)). |
+| PIN at the greeter, swaylock and the console fallback, touch elsewhere | The entry points take the extra step: the pam_u2f cue and PIN prompt arrive as PAM messages, which tuigreet relays at the greeter and which the console fallback rendered under kmscon — verified on this host, and the stack is the same `password-auth` either way. `sudo`, `su`, `chsh`, `vlock` stay at a touch so the PIN is not retyped all day. The split rides on `/etc/pam.d/greetd` and `/etc/pam.d/login`, whose auth substacks point at `password-auth` ([login.md](login.md)). |
 | `cue` on both lines | pam_u2f prints a "touch the device" prompt; without it a waiting touch reads as a hang. |
 
 Deliberately not chosen:
@@ -96,18 +97,27 @@ sudo pamu2fcfg -u <name> >> /etc/u2f_mappings/u2f_keys
 
 ## Login behavior
 
-- Console (kmscon → `/bin/login`): with the key inserted, the cue and
-  PIN prompts render on the console; touch, and the audit trail
-  records `grantors=pam_u2f`. With no suitable token plugged in, the
-  module's token detection fails silently and the password prompt
-  appears immediately.
-- swaylock unlocks through the same `password-auth` stack: PIN plus
-  touch, or the password ([console.md](console.md)).
+- Greeter (greetd → tuigreet on VT 1): the user menu lists the
+  `/etc/passwd` accounts, the session picker the wayland-sessions. The
+  stack is the same `password-auth` the console fallback measured: the
+  cue and PIN prompts arrive as PAM messages the greeter relays,
+  touch completes the login, and with no token inserted the module
+  fails silently into the password prompt. The greeter path itself
+  lands with the next deploy — its cue and PIN rendering is the one
+  thing left to verify.
+- Console fallback (VT 2 and up, kmscon → `/bin/login`): measured on
+  this host — the cue and PIN prompts render on the console; touch,
+  and the audit trail records `grantors=pam_u2f`. With no suitable
+  token plugged in, the module's token detection fails silently and
+  the password prompt appears immediately.
+- swaylock unlocks through the same `password-auth` stack, via the
+  login file it includes: PIN plus touch, or the password
+  ([login.md](login.md)).
 - `sudo`, `su`, `chsh`, `vlock` include `system-auth`: touch only.
 - Keyring: unlocked when `oo7-daemon` starts, from a TPM-sealed
   per-user credential rather than anything the login provides — a
   token login types no password, so no PAM stash exists to miss. The
-  mechanism, setup and trade-off: [console.md](console.md).
+  mechanism, setup and trade-off: [login.md](login.md).
 - Users without an enrolled key never see a u2f prompt; the
   `sufficient` line just falls through.
 
@@ -124,8 +134,8 @@ authfile and enrollment stay host-side either way.
 ## Boundaries
 
 - The image's part is the packages (`build_files/packages.txt`) and
-  the login file's substack ([console.md](console.md)); everything
-  here is host-side.
+  the PAM files' substacks ([login.md](login.md)); everything here is
+  host-side.
 - `pam_yubico`, `opensc`, `gnupg2-scdaemon` ship for the same tokens'
   other interfaces (challenge-response, PIV, OpenPGP); none is wired
   into login.

@@ -25,7 +25,7 @@ also where their rationale lives.
 | dunst | `/etc/xdg/dunst/dunstrc` (Papirus icons via recursive lookup) | `~/.config/dunst/dunstrc` |
 | swaylock / swaynag | `/etc/swaylock/config`, `/etc/swaynag/config` | `~/.config/{swaylock,swaynag}/config` |
 | foot | `/etc/xdg/foot/foot.ini` (ayu-mirage + Moralerspace Argon HW) | `~/.config/foot/foot.ini` |
-| kmscon console | `/etc/kmscon/kmscon.conf` — Ayu Mirage palette + Moralerspace Argon HW; the unit and its override mechanics in [console.md](console.md) | per host: edit the file; kmscon rereads it when `kmsconvt@ttyX` restarts |
+| kmscon console (VT 2+ fallback) | `/etc/kmscon/kmscon.conf` — Ayu Mirage palette + Moralerspace Argon HW; the unit and its override mechanics in [login.md](login.md) | per host: edit the file; kmscon rereads it when `kmsconvt@ttyX` restarts |
 | Fallback kernel TTY (early boot, LUKS prompt, getty) | `FONT=eurlatgr` in `/etc/vconsole.conf` | per host: edit the file |
 
 Notes:
