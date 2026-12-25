@@ -41,7 +41,7 @@ env HOME=/tmp/fresh fc-list | grep -i moralerspace
 # stash + session auto_start), and the console appearance is ours.
 grep pam_oo7 /etc/pam.d/login
 cat /etc/kmscon/kmscon.conf
-# SELinux tools for host-side policy state (docs/homed.md, docs/nix.md).
+# SELinux tools for host-side policy state (docs/nix.md).
 rpm -q policycoreutils-python-utils libselinux-utils
 # Multi-user Nix (docs/nix.md): the daemon set rides in, and the
 # /var/nix bind mount and the daemon service are enabled.

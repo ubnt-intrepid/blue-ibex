@@ -34,8 +34,8 @@ pam_yubico
 # unifont.
 kmscon
 kmscon-freetype
-# SELinux tools for host-side policy state: the one-time setup in
-# docs/homed.md (semanage fcontext) and any future AVC investigation.
+# SELinux tools for host-side policy state: host-side semanage use and
+# any future AVC investigation (docs/nix.md).
 # Their original consumer, the retired greeter's cache fixer, is gone;
 # keep them pinned so the deployed host never lacks semanage and
 # matchpathcon (fedora-bootc ships libselinux-utils but not the

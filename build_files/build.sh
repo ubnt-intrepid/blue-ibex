@@ -153,9 +153,9 @@ install_moralerspace_font
 # fontconfig never rescans /usr/share/fonts, and any directory added after
 # the last dnf transaction is invisible to every user; applications then
 # silently fall back to other fonts. Exactly this hid the Moralerspace
-# font from foot, waybar and rofi for freshly created users (useradd and
-# systemd-homed alike) while homes with a user-installed copy under
-# ~/.local/share/fonts masked the breakage.
+# font from foot, waybar and rofi for freshly created users, while homes
+# with a user-installed copy under ~/.local/share/fonts masked the
+# breakage.
 #
 # Resetting the font directories to the epoch mtime the checkout will use
 # and regenerating the caches afterwards ships caches that both list the

@@ -28,5 +28,3 @@ The rest of the documentation set:
   where each kind of change goes and the documentation conventions.
 - [verification.md](verification.md) — the local build and the
   container/host checklists that verify a change before pushing.
-- [homed.md](homed.md) — creating interactive users with systemd-homed
-  (day-2 host operation; the image does not enable homed yet).

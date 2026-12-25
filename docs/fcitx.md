@@ -42,9 +42,8 @@ Deliberately **not** set:
 ## New and existing users
 
 `/etc/skel/.config/fcitx5/profile` pre-selects SKK and is copied when
-a user is created — for classic `useradd` and homed users alike
-([homed.md](homed.md)). It is only copied at creation time, so
-existing users configure the input method once:
+a user is created. It is only copied at creation time, so existing
+users configure the input method once:
 
 ```bash
 fcitx5-configtool   # add "SKK" and make it the default

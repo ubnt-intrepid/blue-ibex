@@ -74,8 +74,6 @@ Details: [docs/deploy.md](docs/deploy.md).
   where each kind of change goes and the documentation conventions.
   The local verification checklists live in
   [docs/verification.md](docs/verification.md).
-- [docs/homed.md](docs/homed.md) — creating interactive users with
-  systemd-homed (day-2 host operation).
 
 ## License
 
