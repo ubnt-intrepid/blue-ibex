@@ -14,7 +14,6 @@
 pam-u2f
 pamu2fcfg
 yubikey-manager
-pam_oo7
 fprintd-pam
 # The same YubiKeys' other interfaces: opensc (PIV/smartcard), the OpenPGP
 # agent (gnupg2-scdaemon) and challenge-response (pam_yubico). The uBlue
@@ -26,8 +25,9 @@ pam_yubico
 # Console login. F45's UseKmsconVTConsole system-wide change ships kmscon
 # in the fedora-bootc base and enables kmsconvt@tty1 from the base's
 # /etc, replacing both the greeter and the plain getty; greetd/tuigreet
-# are retired. kmscon runs /bin/login, whose stack this image extends
-# with the pam_oo7 keyring lines (system_files/etc/pam.d/login). Pinning
+# are retired. kmscon runs /bin/login, whose auth stack this image
+# routes through password-auth (system_files/etc/pam.d/login,
+# docs/console.md). Pinning
 # kmscon is deliberate: the whole login flow now rides on the base
 # shipping it, so a base change cannot silently drop the console.
 # kmscon-freetype renders the console through fontconfig (see
@@ -266,6 +266,16 @@ kanshi
 # would need its own backend added here.
 xdg-desktop-portal-gtk
 xdg-desktop-portal-wlr
+# Secret Service and its portal backend. oo7-daemon implements
+# org.freedesktop.secrets; its user unit ships ImportCredential= and is
+# enabled globally by build.sh, so the keyring unlocks at session start
+# from a TPM-sealed per-user credential — PAM plays no part, which is
+# what keeps the keyring working through passwordless YubiKey logins
+# (docs/console.md). oo7-portal serves the Secret interface to sandboxed
+# apps; a weak dep of oo7-daemon behind xdg-desktop-portal, pinned like
+# the others.
+oo7-daemon
+oo7-portal
 
 # Shell icons: Font Awesome 7 Solid, referenced by name in
 # /etc/xdg/waybar/style.css. A weak dependency of waybar in Fedora; pinned

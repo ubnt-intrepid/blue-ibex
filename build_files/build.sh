@@ -419,6 +419,18 @@ systemctl enable var-nix.service
 systemctl enable nix.mount
 systemctl enable nix-daemon.service
 
+# Secret Service: oo7's user unit is enabled globally so the daemon —
+# and with it the keyring unlock — is up at every session start. The
+# unit is also D-Bus-activated on org.freedesktop.secrets, so the
+# enable is a timing choice, not a functional one: with it, the
+# TPM-sealed user credential (docs/console.md) unlocks the keyring
+# before the first client asks; without it, the first Secret Service
+# client triggers the same unlock a moment later. Harmless for users
+# without a credential — the daemon then starts locked and prompts on
+# demand. `--global` links the unit into every user's default.target,
+# the user-manager counterpart of `systemctl enable`.
+systemctl --global enable oo7-daemon.service
+
 # Keep updates manual on deployed hosts. fedora-bootc's presets enable
 # bootc-fetch-apply-updates.timer (weekly fetch+apply); this host updates
 # on demand with `bootc upgrade`, matching the pre-migration behavior

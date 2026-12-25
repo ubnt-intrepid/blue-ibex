@@ -1,6 +1,5 @@
 #%PAM-1.0
 auth       substack     password-auth
--auth      optional     pam_oo7.so
 auth       include      postlogin
 account    required     pam_nologin.so
 account    include      system-auth
@@ -13,6 +12,5 @@ session    required     pam_selinux.so open
 session    required     pam_namespace.so
 session    optional     pam_keyinit.so force revoke
 session    include      system-auth
--session   optional     pam_oo7.so auto_start
 session    include     postlogin
 -session   optional     pam_ck_connector.so

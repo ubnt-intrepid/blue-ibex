@@ -36,17 +36,25 @@ ls -l /usr/share/fonts/moralerspace-argon-hw/
 # HOME still enumerates the vendored font through the shipped caches.
 find /usr/share/fonts -type d -exec touch -d @0 {} +
 env HOME=/tmp/fresh fc-list | grep -i moralerspace
-# Console-login wiring: the keyring secret must ride the login stack
-# now that the greeter's PAM file is gone (two pam_oo7 lines: auth
-# stash + session auto_start), and the console appearance is ours.
-grep pam_oo7 /etc/pam.d/login
+# Console-login wiring: the login file is the distribution's plus the
+# password-auth substack swap, and the console appearance is ours. The
+# pam_oo7 lines are gone — PAM plays no part in the keyring anymore
+# (docs/console.md).
+grep 'substack *password-auth' /etc/pam.d/login
+! grep pam_oo7 /etc/pam.d/login
 cat /etc/kmscon/kmscon.conf
 # YubiKey login factor (docs/users.md): the module and the enrollment
-# tool ride in, and the console login substacks password-auth (the
-# PIN-requiring variant). The authselect wiring itself is day-2 host
-# state, invisible to a container.
-grep 'substack *password-auth' /etc/pam.d/login
+# tool ride in; the authselect wiring itself is day-2 host state,
+# invisible to a container.
 rpm -q pam-u2f pamu2fcfg
+# Secret Service (docs/console.md): the daemon and its portal backend
+# ride in, the daemon's user unit is enabled globally and carries the
+# ImportCredential line the keyring unlock rides on; the PAM module is
+# gone for good.
+rpm -q oo7-daemon oo7-portal
+rpm -q pam_oo7                                    # -> "not installed"
+grep ImportCredential= /usr/lib/systemd/user/oo7-daemon.service
+ls /etc/systemd/user/default.target.wants/        # -> oo7-daemon.service
 # SELinux tools for host-side policy state (docs/nix.md).
 rpm -q policycoreutils-python-utils libselinux-utils
 # Multi-user Nix (docs/nix.md): the daemon set rides in, and the
@@ -97,7 +105,12 @@ console login:
 
 ```bash
 systemctl status kmsconvt@tty1.service             # active, rendering on the panel
-journalctl -b | grep 'sent secret to oo7'         # pam_oo7 delivered the keyring secret
+# Keyring unlocked with no password typed: after a YubiKey login
+# (docs/users.md) the daemon logs "Unlocking session keyring with
+# systemd credential"; the login collection must read unlocked.
+busctl --user get-property org.freedesktop.secrets \
+    /org/freedesktop/secrets/collection/login \
+    org.freedesktop.Secret.Collection Locked      # -> "b false"
 # The console must render the Ayu Mirage background (#242936, not
 # black): palette=custom in kmscon.conf silently falling back to the
 # legacy palette is the failure mode to catch by eye.

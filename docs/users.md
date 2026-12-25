@@ -104,11 +104,10 @@ sudo pamu2fcfg -u <name> >> /etc/u2f_mappings/u2f_keys
 - swaylock unlocks through the same `password-auth` stack: PIN plus
   touch, or the password ([console.md](console.md)).
 - `sudo`, `su`, `chsh`, `vlock` include `system-auth`: touch only.
-- Keyring: a login by token types no password, so `pam_oo7` has
-  nothing to stash and the oo7 keyring stays locked — the first
-  Secret Service use prompts for it (the journal shows the unlock
-  request seconds after a touch login). A password login keeps the
-  automatic unlock. Choose per login: fast entry, or keyring ready.
+- Keyring: unlocked when `oo7-daemon` starts, from a TPM-sealed
+  per-user credential rather than anything the login provides — a
+  token login types no password, so no PAM stash exists to miss. The
+  mechanism, setup and trade-off: [console.md](console.md).
 - Users without an enrolled key never see a u2f prompt; the
   `sufficient` line just falls through.
 
