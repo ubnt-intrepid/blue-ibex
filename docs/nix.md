@@ -95,8 +95,9 @@ sudo semanage fcontext -a -t bin_t '/nix/store(/.*)?'
 sudo restorecon -R /nix/store
 ```
 
-AVC triage on this host: `ausearch --input-logs -m AVC -ts recent`
-(plain `ausearch -m AVC` can miss entries).
+AVC triage on this host: `journalctl -b -g avc`. The image ships no
+auditd and no ausearch, so the kernel prints its audit lines into the
+journal; journal rotation bounds how far back the search reaches.
 
 ## First use per user
 

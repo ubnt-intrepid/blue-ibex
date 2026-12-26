@@ -26,7 +26,12 @@ podman run --rm -it localhost/blue-ibex:latest bash
 # inside the container:
 rpm -q sway fcitx5 fcitx5-skk zsh chezmoi git nautilus
 rpm -q kmscon kmscon-freetype   # console stack: kmscon rides in the base, freetype is our pin
-rpm -q NetworkManager-tui podman-tui lazygit gdu pamixer nload iftop   # curated TUI management set
+rpm -q NetworkManager-tui                              # nmtui: the one kept convenience TUI
+rpm -q rsync zip strace lm_sensors                     # console rescue kit (2026-12 inventory)
+rpm -q podman-tui lazygit gdu pamixer nload iftop fzf sysstat   # -> all "not installed": day-2 nix installs
+# lm_sensors.service is a preset-enabled boot oneshot — stock behavior
+# for the package, recorded so a preset change is caught here.
+systemctl is-enabled lm_sensors.service
 rpm -q breeze-gtk-gtk3 breeze-gtk-gtk4 breeze-cursor-theme papirus-icon-theme qt6ct
 rpm -q fontawesome-7-free-fonts
 ls -l /usr/share/fonts/moralerspace-argon-hw/
@@ -51,6 +56,8 @@ cat /etc/kmscon/kmscon.conf
 # tool ride in; the authselect wiring itself is day-2 host state,
 # invisible to a container.
 rpm -q pam-u2f pamu2fcfg
+rpm -q pam_yubico                                      # -> "not installed": challenge-response dropped
+rpm -q opensc gnupg2-scdaemon pcsc-lite-ccid            # other interfaces + the CCID reader driver
 # Secret Service (docs/login.md): the daemon and its portal backend
 # ride in, the daemon's user unit is enabled globally and carries the
 # ImportCredential line the keyring unlock rides on; the PAM module is
@@ -137,6 +144,13 @@ journalctl -b | grep 'Failed to start systemd-cryptsetup'
 # through its socket (docs/nix.md).
 systemctl status nix-daemon.service
 nix store info                                    # as any user: "Store URL: daemon"
+# The pcsc-lite-ccid pin, end to end (docs/users.md): with a YubiKey
+# inserted, pcscd must see the reader and the OpenPGP application must
+# list. Without the driver this fails with "no smart card readers".
+ykman openpgp info
+# AVC triage path on this image: no auditd, so grep the journal
+# (docs/nix.md records the mechanism).
+journalctl -b -g avc
 ```
 
 ## Local build vs published image

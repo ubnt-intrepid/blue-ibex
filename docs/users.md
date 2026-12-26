@@ -136,9 +136,10 @@ authfile and enrollment stay host-side either way.
 - The image's part is the packages (`build_files/packages.txt`) and
   the PAM files' substacks ([login.md](login.md)); everything here is
   host-side.
-- `pam_yubico`, `opensc`, `gnupg2-scdaemon` ship for the same tokens'
-  other interfaces (challenge-response, PIV, OpenPGP); none is wired
-  into login.
-- AVC triage if something misbehaves: `ausearch --input-logs -m AVC
-  -ts recent` ([nix.md](nix.md) records why the plain form can miss
-  entries).
+- `opensc`, `gnupg2-scdaemon` and the `pcsc-lite-ccid` reader driver
+  ship for the same tokens' other interfaces (PIV, OpenPGP); none is
+  wired into login. `pam_yubico` (challenge-response) is no longer
+  shipped — nothing used it.
+- AVC triage if something misbehaves: `journalctl -b -g avc` — no auditd
+  runs on this image, so the kernel's audit lines land in the journal
+  and there is no ausearch ([nix.md](nix.md) records the mechanism).

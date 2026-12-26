@@ -15,12 +15,20 @@ pam-u2f
 pamu2fcfg
 yubikey-manager
 fprintd-pam
-# The same YubiKeys' other interfaces: opensc (PIV/smartcard), the OpenPGP
-# agent (gnupg2-scdaemon) and challenge-response (pam_yubico). The uBlue
-# base carried these; fedora-bootc does not, so they are plain pins now.
+# The same YubiKeys' other interfaces: opensc (PIV/smartcard), the
+# OpenPGP agent (gnupg2-scdaemon), and the CCID reader driver that makes
+# pcscd see the token at all. The uBlue base carried the first two (plus
+# pam_yubico for challenge-response); fedora-bootc ships none of them, so
+# they are plain pins now. pam_yubico is gone: nothing wires it into
+# login and the challenge-response mode never saw use. pcscd itself
+# rides in via yubikey-manager's pyscard dependency, but without the
+# ccid driver it saw no readers — opensc's tools and ykman's piv/openpgp
+# subcommands could not reach the key, while scdaemon (built-in CCID
+# support, no pcscd) worked all along. Pinning the driver closes that
+# gap.
 opensc
 gnupg2-scdaemon
-pam_yubico
+pcsc-lite-ccid
 
 # Login front-end: greetd with tuigreet on VT 1. tuigreet relays the
 # PAM conversation greetd runs — the pam_u2f cue and PIN prompts
@@ -175,7 +183,7 @@ firewalld
 # "breeze_cursors" is the white "Breeze Dark" cursor set for dark UIs.
 # dconf is already pulled in transitively (blueman, flatpak), but the
 # system theme defaults in /etc/dconf/db/local.d and the build-time
-# `dconf update` rely on it, so pin it like fzf below.
+# `dconf update` rely on it, so pin it explicitly.
 breeze-gtk-gtk3
 breeze-gtk-gtk4
 breeze-cursor-theme
@@ -194,11 +202,6 @@ unzip
 # this pin is load-bearing for the build itself: build.sh calls fc-cache.
 fontconfig
 
-# Interactive shell tools.
-# fzf was a weak dependency of `just` in the uBlue base; fedora-bootc
-# ships neither, so this pin is what keeps it present as a user tool.
-fzf
-
 # Login shell and dotfile management. Per-user choices (making zsh the
 # login shell with `chsh`, plugins, the dotfiles themselves) belong to the
 # user's chezmoi-managed home directory, not to this image.
@@ -209,32 +212,47 @@ chezmoi
 # neither in the base image nor a dependency of the chezmoi RPM.
 git
 
-# ripgrep pairs with the already-pinned fzf for interactive searching.
+# ripgrep: fast content search over logs and configs — part of the
+# console rescue kit, not a convenience tool. Its old interactive
+# companion fzf is a day-2 nix install now, not image content.
 ripgrep
 
 # Selected utilities kept from the uBlue base defaults: process and
 # terminal helpers, drive health, and device listing (lsusb/lspci).
+# htop is the one TUI kept on purpose: the process viewer you actually
+# want at the console during an incident (top/ps remain the fallbacks).
 htop
 tmux
 smartmontools
 usbutils
 pciutils
 
-# TUI management tools, curated so every management task that has a GUI
-# helper in this image also has a console-side counterpart: nmtui (Wi-Fi
-# and connection editing) pairs with network-manager-applet and
-# nm-connection-editor, pamixer with pavucontrol (Sway volume keybinds),
-# podman-tui with the podman stack behind podman-compose, and lazygit
-# with the git CLI the chezmoi workflow already requires. The rest fill
-# gaps with no shipped counterpart: gdu (interactive disk-usage analysis)
-# and nload/iftop (per-interface and per-connection traffic).
+# Console rescue kit, added after the 2026-12 inventory found the base
+# ships none of it — rsync's absence bit during operations. The rule:
+# ship the minimal CLI swiss-army knife for troubleshooting; tools that
+# only make an already-shipped CLI nicer (the dropped lazygit, pamixer,
+# podman-tui, gdu, nload, iftop, fzf) are day-2 nix profile installs.
+# rsync: delta sync for backups and host-to-host copies. zip: the
+# creation side of the format — the pinned unzip only reads. strace:
+# syscall-level debugging. lm_sensors: `sensors` for temperatures and
+# fans. sysstat was in the first cut and dropped again: Fedora's
+# presets enable its sampling timers, and a standing collector is too
+# much for the occasional iostat — a nix install away.
+rsync
+zip
+strace
+lm_sensors
+
+# nmtui: the one convenience TUI kept on purpose — the rescue path for
+# editing Wi-Fi and connections from the kmscon console when the GUI is
+# down, pairing with network-manager-applet/nm-connection-editor. The
+# fedora-bootc base already ships it; the pin keeps it user-installed
+# (packages-remove.txt records the deliberate non-removal). The rest of
+# the old TUI block (pamixer, podman-tui, lazygit, gdu, nload, iftop) is
+# gone: pactl, podman, git, du, ss/ip already cover the tasks, and per
+# the rescue-kit rule above those convenience TUIs are day-2 nix
+# installs.
 NetworkManager-tui
-pamixer
-podman-tui
-lazygit
-gdu
-nload
-iftop
 
 # Container tooling; podman itself ships in the base image.
 podman-compose
