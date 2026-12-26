@@ -107,7 +107,30 @@ flatpak
 # Wayland and desktop integration
 libnotify
 lxqt-policykit
-pinentry-gnome3
+# GnuPG pinentry. gpg-agent's compiled-in default is /usr/bin/pinentry,
+# Fedora's flavor chooser script; its only Wayland-aware branch execs
+# pinentry-gnome3, whose GCR prompter this image does not run (the Secret
+# Service is oo7, not gnome-keyring), so prompts under Sway silently
+# degraded to gnome3's built-in curses mode. gnome3 is gone, and flavor
+# selection is deliberate now: the system-wide /etc/gnupg/gpg-agent.conf
+# (a GnuPG 2.4 mechanism the gpg-agent man page does not document; it is
+# read before ~/.gnupg/gpg-agent.conf, which still overrides it per user)
+# points pinentry-program at /usr/libexec/pinentry-ibex, a wrapper that
+# execs pinentry-qt when WAYLAND_DISPLAY is set — gpg-agent forwards it,
+# with XDG_SESSION_TYPE and QT_IM_MODULE, from the calling client — and
+# defers to the stock chooser otherwise: ssh and the console keep the
+# curses fallback, and the chooser's PINENTRY_BINARY override stays in
+# force. pinentry-qt is the only GUI flavor left on F45 (gtk2 is retired;
+# tty and emacs are console-side); its Qt6/KF6/libsecret hard deps are
+# all already shipped, so the pin adds about 220 KiB, and it renders
+# natively on Wayland — F45's qt6-qtbase-gui carries the libqwayland
+# platform plugin itself, so there is no qt6-qtwayland line (that package
+# is quickshell's compositor half). QT_QPA_PLATFORMTHEME is not among the
+# forwarded variables, so the Breeze Dark palette reaches the prompt only
+# when the agent inherited the session environment; cosmetic. The flavor
+# hard-requires the base `pinentry` package (the chooser and the curses
+# binary), so neither can ride out through gnupg2's weak dep on it.
+pinentry-qt
 playerctl
 polkit
 pulseaudio-utils
