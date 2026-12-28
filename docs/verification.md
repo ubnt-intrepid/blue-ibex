@@ -32,6 +32,15 @@ rpm -q podman-tui lazygit gdu pamixer nload iftop fzf sysstat   # -> all "not in
 # lm_sensors.service is a preset-enabled boot oneshot — stock behavior
 # for the package, recorded so a preset change is caught here.
 systemctl is-enabled lm_sensors.service
+# Host-side native build baseline (2026-12): the toolchain, CPython's
+# link set, and libatomic ride in (the packages.txt block comment owns
+# the rationale); the smoke build proves the headers resolve and the
+# compiler actually links. kernel-devel, tk-devel and libyaml-devel
+# are the deliberate exclusions — checked so an accidental inclusion
+# via a future dependency change shows up here.
+rpm -q libatomic gcc gcc-c++ make patch glibc-devel openssl-devel zlib-ng-compat-devel readline-devel sqlite-devel bzip2-devel xz-devel libffi-devel gdbm-devel libuuid-devel ncurses-devel
+rpm -q kernel-devel tk-devel libyaml-devel   # -> all "not installed"
+echo 'int main(void){return 0;}' | cc -x c - -o /tmp/cc-smoke && /tmp/cc-smoke && echo cc-ok
 rpm -q breeze-gtk-gtk3 breeze-gtk-gtk4 breeze-cursor-theme papirus-icon-theme qt6ct
 rpm -q fontawesome-7-free-fonts
 ls -l /usr/share/fonts/moralerspace-argon-hw/

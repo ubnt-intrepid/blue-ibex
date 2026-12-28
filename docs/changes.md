@@ -17,6 +17,7 @@ The full package manifest is `build_files/packages.txt`.
 | Theming | Breeze Dark for applications, Ayu Mirage for the compositor shell | [theming.md](theming.md) |
 | Fonts | Noto Sans CJK as the UI font; Moralerspace Argon HW for the shell, vendored and sha256-pinned by the build | [theming.md](theming.md) |
 | User tools | `zsh`, `chezmoi`, `git`, `ripgrep`, `podman-compose`, the console rescue kit (`rsync`, `zip`, `strace`, `lm_sensors`), `nmtui`, minimal GUI helpers; convenience TUIs (lazygit, pamixer, gdu…) are day-2 nix installs, not image content | `build_files/packages.txt` |
+| Dev baseline | Host-side native build stack for mise-managed runtimes and prebuilt toolchains: `libatomic`, gcc / gcc-c++ / make / patch, `glibc-devel` (kernel-headers rides), and CPython's link set (openssl, zlib-ng-compat, readline, sqlite, bzip2, xz, libffi, gdbm, libuuid, ncurses devel); language runtimes themselves stay mise/nix-owned | `build_files/packages.txt` |
 | Package manager | Nix (multi-user daemon, Fedora RPM): flake devshells and per-user profile packages for every user; store on a `/var/nix` bind mount, daemon service enabled (socket activation rejected under enforcing SELinux) | [nix.md](nix.md) |
 | OS identity | `os-release` rebranded so GRUB/BLS shows `blue-ibex <version>` | `build_files/build.sh` |
 | Signature enforcement | cosign key and a scoped policy shipped in the image; unsigned updates rejected | [deploy.md](deploy.md) |
