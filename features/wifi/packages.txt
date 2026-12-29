@@ -1,0 +1,3 @@
+NetworkManager-wifi
+wpa_supplicant
+wireless-regdb

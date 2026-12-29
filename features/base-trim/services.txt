@@ -1,0 +1,11 @@
+# Service actions applied at build time by build_files/build.sh.
+# One action per line; # comments are ignored. Actions:
+#   enable|disable|global-enable|global-disable <unit>
+#   set-default <target>
+
+# Keep updates manual on deployed hosts. fedora-bootc's presets enable
+# bootc-fetch-apply-updates.timer (weekly fetch+apply); this host updates
+# on demand with `bootc upgrade`, matching the pre-migration behavior
+# (rpm-ostreed-automatic was never enabled here either). Delete this line
+# to go back to automatic weekly staging.
+disable bootc-fetch-apply-updates.timer

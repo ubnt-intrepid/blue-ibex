@@ -1,0 +1,4 @@
+blueman
+nautilus
+network-manager-applet
+nm-connection-editor

@@ -1,0 +1,16 @@
+libatomic
+gcc
+gcc-c++
+make
+patch
+glibc-devel
+openssl-devel
+zlib-ng-compat-devel
+readline-devel
+sqlite-devel
+bzip2-devel
+xz-devel
+libffi-devel
+gdbm-devel
+libuuid-devel
+ncurses-devel

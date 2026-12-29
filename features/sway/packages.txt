@@ -1,0 +1,17 @@
+sway
+sway-config-fedora
+sway-systemd
+swaybg
+swayidle
+swaylock
+waybar
+foot
+rofi
+dunst
+grim
+slurp
+wev
+wlr-randr
+kanshi
+playerctl
+fontawesome-7-free-fonts

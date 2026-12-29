@@ -1,0 +1,8 @@
+bolt
+tuned-ppd
+tuned-switcher
+kernel-modules-extra
+zram-generator-defaults
+systemd-oomd-defaults
+uresourced
+firewalld

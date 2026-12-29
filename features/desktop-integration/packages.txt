@@ -1,0 +1,9 @@
+libnotify
+polkit
+lxqt-policykit
+wl-clipboard
+xdg-user-dirs
+xorg-x11-server-Xwayland
+gvfs
+xdg-desktop-portal-gtk
+xdg-desktop-portal-wlr

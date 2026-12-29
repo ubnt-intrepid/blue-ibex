@@ -1,0 +1,13 @@
+policycoreutils-python-utils
+libselinux-utils
+htop
+tmux
+smartmontools
+usbutils
+pciutils
+rsync
+zip
+strace
+lm_sensors
+ripgrep
+NetworkManager-tui

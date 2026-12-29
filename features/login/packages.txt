@@ -1,0 +1,6 @@
+greetd
+tuigreet
+kmscon
+kmscon-freetype
+oo7-daemon
+oo7-portal
