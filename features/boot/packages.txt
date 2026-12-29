@@ -1,0 +1,13 @@
+# Packages installed by the boot feature. One per line; blank lines and
+# # comments are ignored.
+#
+# The initramfs regeneration step in build_files/build.sh drives dracut
+# and checks the result with its lsinitrd assertions. The base image
+# ships both; pinned so a base change cannot silently drop the tools the
+# build itself depends on.
+dracut
+# The boot splash. plymouth rides inside the regenerated initramfs and
+# renders through simpledrm; the render choice is
+# files/usr/share/plymouth/plymouthd.defaults, and the assertions in
+# build_files/build.sh pin the resulting module set.
+plymouth-system-theme

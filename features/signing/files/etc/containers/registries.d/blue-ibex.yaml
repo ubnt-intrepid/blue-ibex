@@ -1,0 +1,3 @@
+docker:
+  quay.io/ubnt-intrepid/blue-ibex:
+    use-sigstore-attachments: true

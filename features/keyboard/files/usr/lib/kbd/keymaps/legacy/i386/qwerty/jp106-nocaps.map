@@ -1,0 +1,2 @@
+include "jp106.map.gz"
+keycode 58 = Control

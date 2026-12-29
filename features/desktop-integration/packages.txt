@@ -1,0 +1,27 @@
+# Packages installed by the desktop-integration feature: the glue a
+# graphical session needs regardless of which window manager runs it.
+# One per line; blank lines and # comments are ignored.
+
+# Notification library; dunst (the sway shell) is the renderer.
+libnotify
+# Polkit daemon plus the LXQt authentication agent: GUI privilege
+# prompts under Sway.
+polkit
+lxqt-policykit
+# Clipboard for Wayland clients.
+wl-clipboard
+# Creates the per-user XDG directories (~/{Documents,Downloads,...}) at
+# first login.
+xdg-user-dirs
+# X11 compatibility: Xwayland for legacy clients.
+xorg-x11-server-Xwayland
+# gvfs backends used by portals and applications; brings udisks2 with it
+gvfs
+# Desktop portal backends. The xdg-desktop-portal daemon is a hard
+# dependency of both backends and rides in transitively. The gtk backend
+# serves the compositor-agnostic interfaces (file chooser, settings); the
+# wlr backend provides screenshot and screencast for wlroots compositors
+# and is the Sway-specific half — a second window manager outside the
+# wlroots family would need its own backend added here.
+xdg-desktop-portal-gtk
+xdg-desktop-portal-wlr

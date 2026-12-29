@@ -1,0 +1,20 @@
+# Packages installed by the audio feature. One per line; blank lines
+# and # comments are ignored.
+#
+# fedora-bootc has no audio stack at all; the uBlue base carried the
+# full PipeWire setup. pavucontrol and blueman pull most of these in
+# transitively, but the session needs the daemons themselves, so pin them
+# like the input stack above.
+pipewire
+wireplumber
+pipewire-pulseaudio
+pipewire-alsa
+# UCM topology configs for non-HDA audio paths (e.g. AMD ACP microphones);
+# the uBlue base carried this, so keep it for on-board mic parity.
+alsa-ucm
+# pactl and friends: the console-side volume control, and the CLI behind
+# pavucontrol's sibling uses. Grouped here rather than with the GUI
+# helpers because it serves the headless/console path too.
+pulseaudio-utils
+# The volume control GUI; pairs with the PipeWire stack above.
+pavucontrol

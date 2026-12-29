@@ -1,0 +1,21 @@
+# Packages installed by the fonts feature (text rendering). One per
+# line; blank lines and # comments are ignored.
+#
+# Noto Sans CJK: the UI font for Japanese text. Without it the desktop
+# renders tofu for every CJK glyph; fcitx5's own dialogs included.
+google-noto-sans-cjk-fonts
+# Emoji coverage: fedora-bootc ships no emoji font (only adwaita
+# sans/mono), so the shell (waybar, foot, dunst) would render blank
+# boxes without one.
+google-noto-color-emoji-fonts
+# Build-time fetch helpers. This feature's build.sh downloads and
+# verifies the Moralerspace font archive (curl) and unpacks it (unzip);
+# the base image ships both, but pin them so a base change cannot break
+# the build silently.
+curl
+unzip
+# The build's fontconfig bake (build_files/build.sh regenerates the
+# caches after the last font-changing step) calls fc-cache. fedora-bootc
+# ships no fontconfig (it has no GUI stack at all), so this pin is
+# load-bearing for the build itself.
+fontconfig

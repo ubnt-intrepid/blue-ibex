@@ -1,0 +1,48 @@
+# Packages installed by the rescue-kit feature. One per line; blank
+# lines and # comments are ignored.
+#
+# SELinux tools for host-side policy state: host-side semanage use and
+# any future AVC investigation (features/nix records the mechanism —
+# no auditd ships, so AVC lines land in the journal). Their original
+# consumer, the retired greeter's cache fixer, is gone; keep them pinned
+# so the deployed host never lacks semanage and matchpathcon (fedora-bootc
+# ships libselinux-utils but not the python-utils).
+policycoreutils-python-utils
+libselinux-utils
+# Selected utilities kept from the uBlue base defaults: process and
+# terminal helpers, drive health, and device listing (lsusb/lspci).
+# htop is the one TUI kept on purpose: the process viewer you actually
+# want at the console during an incident (top/ps remain the fallbacks).
+htop
+tmux
+smartmontools
+usbutils
+pciutils
+# Console rescue kit, added after the 2026-12 inventory found the base
+# ships none of it — rsync's absence bit during operations. The rule:
+# ship the minimal CLI swiss-army knife for troubleshooting; tools that
+# only make an already-shipped CLI nicer (the dropped lazygit, pamixer,
+# podman-tui, gdu, nload, iftop, fzf) are day-2 nix profile installs.
+# rsync: delta sync for backups and host-to-host copies. zip: the
+# creation side of the format — the pinned unzip (fonts) only reads.
+# strace: syscall-level debugging. lm_sensors: `sensors` for
+# temperatures and fans. sysstat was in the first cut and dropped again:
+# Fedora's presets enable its sampling timers, and a standing collector
+# is too much for the occasional iostat — a nix install away.
+rsync
+zip
+strace
+lm_sensors
+# ripgrep: fast content search over logs and configs — part of the
+# console rescue kit, not a convenience tool. Its old interactive
+# companion fzf is a day-2 nix install now, not image content.
+ripgrep
+# nmtui: the one convenience TUI kept on purpose — the rescue path for
+# editing Wi-Fi and connections from the kmscon console when the GUI is
+# down, pairing with network-manager-applet/nm-connection-editor
+# (gui-helpers). The fedora-bootc base already ships it; the pin keeps it
+# user-installed (base-trim records the deliberate non-removal). The rest
+# of the old TUI block (pamixer, podman-tui, lazygit, gdu, nload, iftop)
+# is gone: pactl, podman, git, du, ss/ip already cover the tasks, and per
+# the rescue-kit rule above those convenience TUIs are day-2 nix installs.
+NetworkManager-tui

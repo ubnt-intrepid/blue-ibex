@@ -19,7 +19,7 @@ on:
 env:
   IMAGE_NAME: blue-ibex
   # Publishing registry; a literal, so the name stays in plain sight next
-  # to the scope shipped in system_files/etc/containers/policy.json and
+  # to the scope shipped in features/signing/files/etc/containers/policy.json and
   # registries.d/blue-ibex.yaml. quay.io rather than GHCR: its blob CDN
   # serves the multi-range requests zstd:chunked partial pulls need
   # (GHCR answers them 501, measured 2026-12-24), and a single registry

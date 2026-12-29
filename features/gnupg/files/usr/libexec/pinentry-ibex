@@ -1,0 +1,5 @@
+#!/bin/sh
+if [ -z "${PINENTRY_BINARY}" ] && [ -n "${WAYLAND_DISPLAY}" ] && [ -x /usr/bin/pinentry-qt ]; then
+    exec /usr/bin/pinentry-qt "$@"
+fi
+exec /usr/bin/pinentry "$@"

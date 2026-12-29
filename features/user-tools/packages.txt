@@ -1,0 +1,13 @@
+# Packages installed by the user-tools feature. One per line; blank
+# lines and # comments are ignored.
+#
+# Login shell and dotfile management. Per-user choices (making zsh the
+# login shell with `chsh`, plugins, the dotfiles themselves) belong to
+# the user's chezmoi-managed home directory, not to this image.
+zsh
+chezmoi
+# git is required by the chezmoi workflow (init/apply/update) but is
+# neither in the base image nor a dependency of the chezmoi RPM.
+git
+# Container tooling; podman itself ships in the base image.
+podman-compose

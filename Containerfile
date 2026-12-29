@@ -1,6 +1,6 @@
 FROM scratch AS ctx
 COPY build_files /build_files
-COPY system_files /system_files
+COPY features /features
 # The public key must exist at build time: build.sh installs it into the
 # image to pair with the shipped signature enforcement policy.
 COPY cosign.pub /cosign.pub

@@ -1,7 +1,11 @@
-# Keep the build context small. These paths are not used by the Containerfile.
+# Keep the build context small. These paths are not used by the
+# Containerfile. Features ship their documentation (README.md, verify.md)
+# alongside the build inputs; only the inputs belong in the context.
 .git
 .github
 docs
+features/*/README.md
+features/*/verify.md
 _build_*
 _build-*/**
 *_chunkah_*

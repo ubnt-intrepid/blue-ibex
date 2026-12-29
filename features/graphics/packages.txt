@@ -1,0 +1,6 @@
+# Packages installed by the graphics feature. One per line; blank lines
+# and # comments are ignored.
+
+# Graphics drivers
+mesa-dri-drivers
+mesa-vulkan-drivers

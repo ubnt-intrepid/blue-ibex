@@ -1,0 +1,8 @@
+# Packages installed by the keyboard feature (jp106 + Caps-as-Control).
+# One per line; blank lines and # comments are ignored.
+#
+# Console data referenced by /etc/vconsole.conf: the legacy jp106 map
+# (and include fragments) our custom keymap builds on, plus the eurlatgr
+# font. The base image ships it; pinned so a base change cannot silently
+# revert the TTY to the default layout and font.
+kbd-misc

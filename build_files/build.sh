@@ -4,82 +4,136 @@ set -euo pipefail
 
 ### Build the blue-ibex image
 #
-# The build context is mounted at /ctx.
+# Phase runner over features/. The build context is mounted at /ctx and
+# every directory under /ctx/features/ is one feature: its package
+# lists, files tree, service actions and (rarely) a build step. The
+# phases below run in a fixed order, and each consumes every feature
+# before the next phase starts, so features are order-independent by
+# construction — no feature may depend on another feature's position:
+#
+#   1 install          all features' packages.txt, one dnf5 transaction
+#   2 remove           all features' packages-remove.txt, one transaction
+#   3 feature scripts  features/*/build.sh
+#   4 files            features/*/files trees, conflict-checked
+#   5 dconf update     compile the system dconf database
+#   6 fontconfig bake  regenerate the caches (last step touching fonts)
+#   7 initramfs        regeneration + content assertions
+#   8 signing key      cosign.pub check + install
+#   9 os-release       rebrand
+#  10 services         all features' services.txt
+#
+# The ordering contracts that span features live here, not in them:
+# removals run after installs so the removal transaction matches the
+# verified end state (base plus this recipe's packages); the files phase
+# precedes dconf update (it compiles what theming ships), precedes the
+# initramfs regeneration (dracut must see plymouthd.defaults and the
+# post-removal package set) and precedes the fontconfig bake (the bake
+# must be the last step that touches fonts, and it runs after every
+# feature's files tree — no feature ships font files today, and the
+# phase order keeps a future one that does on the safe side of the
+# bake).
+#
+# Image-level work with no feature owner — the initramfs regeneration
+# and its assertions, the os-release rebrand, the signing-key install,
+# the fontconfig bake — stays in this runner because it is a contract
+# spanning features; boot/ and signing/ own the inputs and documentation
+# for the parts that have content.
+#
+# The last build step, `bootc container lint`, is a separate RUN in the
+# Containerfile and runs after this script.
 
 readonly REPO_ROOT="/ctx"
-readonly PACKAGES="${REPO_ROOT}/build_files/packages.txt"
-readonly REMOVE_PACKAGES="${REPO_ROOT}/build_files/packages-remove.txt"
+readonly FEATURES_DIR="${REPO_ROOT}/features"
 
-# Install every non-comment line in a package list as one dnf5 transaction.
-install_packages_from() {
-    local file="$1"
-    local packages=()
-    local preinstalled=()
-    local line
-    local pkg
-
-    if [[ ! -f "${file}" ]]; then
-        echo "Package list not found: ${file}" >&2
-        exit 1
-    fi
-
-    while IFS= read -r line || [[ -n "${line}" ]]; do
-        # Strip comments and surrounding whitespace.
-        line="${line%%#*}"
-        line="${line#"${line%%[![:space:]]*}"}"
-        line="${line%"${line##*[![:space:]]}"}"
-        [[ -z "${line}" ]] && continue
-        packages+=("${line}")
-    done < "${file}"
-
-    if (( ${#packages[@]} > 0 )); then
-        # Remember which listed packages the base image already ships:
-        # installing those is a no-op that keeps their original install
-        # reason (typically "dependency" or "weak dependency").
-        for pkg in "${packages[@]}"; do
-            rpm -q --quiet "${pkg}" && preinstalled+=("${pkg}")
-        done
-
-        dnf5 install -y "${packages[@]}"
-
-        # Pin the pre-existing ones as user-installed. Without this,
-        # dependency cleanup during the removal step below could sweep a
-        # recipe package that the base image happened to ship as a
-        # dependency of something we remove (in the retired uBlue base,
-        # fzf was such a case: a weak dependency of `just`). User-installed
-        # packages are never auto-removed.
-        for pkg in "${preinstalled[@]}"; do
-            dnf5 mark -y user "${pkg}" >/dev/null 2>&1 \
-                || echo "Note: ${pkg} already user-installed or not markable"
-        done
-    fi
+# Feature directories, alphabetically. No phase may depend on this
+# order; it exists so build logs are stable.
+feature_dirs() {
+    local feature
+    for feature in "${FEATURES_DIR}"/*/; do
+        [[ -d "${feature}" ]] || continue
+        printf '%s\n' "${feature%/}"
+    done
 }
 
-# Remove every non-comment line in a package list that is actually
-# installed, as one dnf5 transaction. Names the base image no longer ships
-# are skipped so an upstream change cannot fail the build.
-remove_packages_from() {
-    local file="$1"
-    local candidates=()
+# Strip comments and surrounding whitespace from one line of a feature
+# input file. Empty results are skipped by the callers.
+strip_line() {
+    local line="$1"
+    line="${line%%#*}"
+    line="${line#"${line%%[![:space:]]*}"}"
+    line="${line%"${line##*[![:space:]]}"}"
+    printf '%s' "${line}"
+}
+
+# Collect a package list across every feature: each
+# features/*/<name> file (packages.txt or packages-remove.txt)
+# contributes its non-comment lines. Duplicates are dropped — a package
+# pinned by two features is legal (the first listing wins) but worth a
+# note in the log.
+collect_packages() {
+    local name="$1"
+    local feature file line pkg
+    local -A seen=()
+
+    for feature in $(feature_dirs); do
+        file="${feature}/${name}"
+        [[ -f "${file}" ]] || continue
+        while IFS= read -r line || [[ -n "${line}" ]]; do
+            pkg="$(strip_line "${line}")"
+            [[ -z "${pkg}" ]] && continue
+            if [[ -n "${seen["${pkg}"]+x}" ]]; then
+                echo "Note: ${pkg} is listed more than once; keeping one listing." >&2
+                continue
+            fi
+            seen["${pkg}"]=1
+            printf '%s\n' "${pkg}"
+        done < "${file}"
+    done
+}
+
+# Install every collected package as one dnf5 transaction. Remember
+# which listed packages the base image already ships: installing those
+# is a no-op that keeps their original install reason (typically
+# "dependency" or "weak dependency"), and pinning them as user-installed
+# keeps the removal transaction's dependency cleanup from sweeping a
+# recipe package the base happened to ship as a dependency (in the
+# retired uBlue base, fzf was such a case: a weak dependency of `just`).
+# User-installed packages are never auto-removed.
+install_packages() {
     local packages=()
-    local line
+    local preinstalled=()
     local pkg
 
-    if [[ ! -f "${file}" ]]; then
-        echo "Package list not found: ${file}; skipping removals" >&2
+    mapfile -t packages < <(collect_packages "packages.txt")
+
+    if (( ${#packages[@]} == 0 )); then
         return 0
     fi
 
-    while IFS= read -r line || [[ -n "${line}" ]]; do
-        # Strip comments and surrounding whitespace.
-        line="${line%%#*}"
-        line="${line#"${line%%[![:space:]]*}"}"
-        line="${line%"${line##*[![:space:]]}"}"
-        [[ -z "${line}" ]] && continue
-        candidates+=("${line}")
-    done < "${file}"
+    for pkg in "${packages[@]}"; do
+        rpm -q --quiet "${pkg}" && preinstalled+=("${pkg}")
+    done
 
-    # Only pass names that are currently installed.
+    dnf5 install -y "${packages[@]}"
+
+    for pkg in "${preinstalled[@]}"; do
+        dnf5 mark -y user "${pkg}" >/dev/null 2>&1 \
+            || echo "Note: ${pkg} already user-installed or not markable"
+    done
+}
+
+# Remove every collected removal candidate as one dnf5 transaction.
+# Names the base image no longer ships are skipped, not fatal, so an
+# upstream change cannot fail the build. This runs after the installs so
+# the removal transaction matches the verified end state (base image
+# plus this recipe's packages).
+remove_packages() {
+    local candidates=()
+    local packages=()
+    local pkg
+
+    mapfile -t candidates < <(collect_packages "packages-remove.txt")
+
     for pkg in "${candidates[@]}"; do
         if rpm -q --quiet "${pkg}"; then
             packages+=("${pkg}")
@@ -93,50 +147,125 @@ remove_packages_from() {
     fi
 }
 
-echo "Building blue-ibex"
+# Feature-specific build steps. A feature ships build.sh only when it
+# needs work beyond packages, files and services (fonts/ vendoring is
+# the one today). They run after the package transactions and before the
+# files phase, with FEATURE_DIR pointing at the feature's directory in
+# the build context.
+run_feature_scripts() {
+    local feature script
 
-install_packages_from "${PACKAGES}"
-
-# Trim base-image packages we do not use (see packages-remove.txt). This
-# runs after the installs so the removal transaction matches the verified
-# end state (base image plus this recipe's packages).
-remove_packages_from "${REMOVE_PACKAGES}"
-
-# Vendor the Moralerspace Argon HW font (SIL OFL 1.1) into /usr/share/fonts.
-# The Sway shell references it (sway, waybar, rofi, dunst, swaynag, foot);
-# no Fedora package ships Moralerspace. The upstream release zip bundles
-# all five families (~102 MB), so only the Argon HW weights the shell uses
-# are kept. Both downloads are pinned with sha256 so an upstream change
-# breaks the build loudly instead of shipping an unverified binary.
-# curl and unzip are pinned in packages.txt for the same reason.
-# The fontconfig caches regenerated by the dnf transactions above predate
-# this directory; bake_fontconfig_caches below brings them up to date.
-install_moralerspace_font() {
-    local version="2.0.0"
-    local zip_url="https://github.com/yuru7/moralerspace/releases/download/v${version}/MoralerspaceHW_v${version}.zip"
-    local zip_sha256="500a7774297c829265ebd472b6d8c1159cfb3e9daa4ca0570170af541b991b7d"
-    local license_url="https://raw.githubusercontent.com/yuru7/moralerspace/main/LICENSE"
-    local license_sha256="9d23767271951afeaddbe5de4dec5d1cb60456c06f45e4d04fbb9ab517d79e30"
-    local tmpdir
-    tmpdir="$(mktemp -d)"
-
-    curl -fsSL --retry 3 -o "${tmpdir}/moralerspace.zip" "${zip_url}"
-    echo "${zip_sha256}  ${tmpdir}/moralerspace.zip" | sha256sum -c -
-
-    curl -fsSL --retry 3 -o "${tmpdir}/LICENSE" "${license_url}"
-    echo "${license_sha256}  ${tmpdir}/LICENSE" | sha256sum -c -
-
-    unzip -j -o "${tmpdir}/moralerspace.zip" \
-        "MoralerspaceHW_v${version}/MoralerspaceArgonHW-*.ttf" \
-        -d "${tmpdir}/fonts"
-    install -Dm644 -t /usr/share/fonts/moralerspace-argon-hw "${tmpdir}/fonts"/*.ttf
-    install -Dm644 "${tmpdir}/LICENSE" \
-        /usr/share/fonts/moralerspace-argon-hw/LICENSE
-
-    rm -rf "${tmpdir}"
+    for feature in $(feature_dirs); do
+        script="${feature}/build.sh"
+        [[ -f "${script}" ]] || continue
+        echo "[feature: $(basename "${feature}")] build.sh"
+        FEATURE_DIR="${feature}" bash "${script}"
+    done
 }
 
-install_moralerspace_font
+# Copy every feature's files tree over the package defaults, in feature
+# order. Packages are installed first, so our files always win.
+#
+# The pre-pass turns the multi-tree layout's new failure mode into a
+# build failure: two features shipping the same path is only legal when
+# the content is byte-identical (logged, copied once), never a silent
+# shadow. Only regular files and directories may ship — a symlink or
+# device would dodge the content check.
+copy_feature_files() {
+    local feature src rel file odd
+    local -A source=()
+    local -A owner=()
+
+    for feature in $(feature_dirs); do
+        src="${feature}/files"
+        [[ -d "${src}" ]] || continue
+
+        odd="$(find "${src}" \( ! -type f ! -type d \) -print -quit)"
+        if [[ -n "${odd}" ]]; then
+            echo "Refusing to ship non-regular file: ${odd}" >&2
+            exit 1
+        fi
+
+        while IFS= read -r -d '' file; do
+            rel="${file#"${src}/"}"
+            if [[ -n "${owner["${rel}"]+x}" ]]; then
+                if cmp -s "${file}" "${source["${rel}"]}"; then
+                    echo "Note: ${rel} ships identically from ${owner["${rel}"]} and $(basename "${feature}"); copying once." >&2
+                else
+                    echo "${rel} is shipped by both ${owner["${rel}"]} and $(basename "${feature}") with different content;" >&2
+                    echo "refusing to shadow silently; give the file a single owner." >&2
+                    exit 1
+                fi
+            else
+                owner["${rel}"]="$(basename "${feature}")"
+                source["${rel}"]="${file}"
+            fi
+        done < <(find "${src}" -type f -print0)
+    done
+
+    for feature in $(feature_dirs); do
+        src="${feature}/files"
+        [[ -d "${src}" ]] || continue
+        echo "[feature: $(basename "${feature}")] copying files"
+        cp -avf "${src}"/. /
+    done
+}
+
+# Apply every feature's service actions. One action per line, # comments
+# ignored:
+#   enable|disable|global-enable|global-disable <unit>
+#   set-default <target>
+# `global-*` maps to `systemctl --global` (the user-manager
+# counterpart, which links units into every user's default.target).
+# The same offline mechanism as the base image's own preset handling;
+# features own the lines, the runner owns the invocation.
+apply_services() {
+    local feature file line action unit
+
+    for feature in $(feature_dirs); do
+        file="${feature}/services.txt"
+        [[ -f "${file}" ]] || continue
+        while IFS= read -r line || [[ -n "${line}" ]]; do
+            line="$(strip_line "${line}")"
+            [[ -z "${line}" ]] && continue
+            read -r action unit <<<"${line}"
+            if [[ -z "${unit}" ]]; then
+                echo "Malformed line in ${file}: '${line}' (expected '<action> <unit>')" >&2
+                exit 1
+            fi
+            echo "[feature: $(basename "${feature}")] systemctl ${action} ${unit}"
+            case "${action}" in
+                enable)         systemctl enable "${unit}" ;;
+                disable)        systemctl disable "${unit}" ;;
+                global-enable)  systemctl --global enable "${unit}" ;;
+                global-disable) systemctl --global disable "${unit}" ;;
+                set-default)    systemctl set-default "${unit}" ;;
+                *)
+                    echo "Unknown action '${action}' in ${file}: expected enable, disable, global-enable, global-disable or set-default." >&2
+                    exit 1
+                    ;;
+            esac
+        done < "${file}"
+    done
+}
+
+echo "Building blue-ibex"
+
+if [[ ! -d "${FEATURES_DIR}" ]] || [[ -z "$(feature_dirs)" ]]; then
+    echo "No features found under ${FEATURES_DIR}; refusing to build an empty image." >&2
+    exit 1
+fi
+
+install_packages
+remove_packages
+run_feature_scripts
+copy_feature_files
+
+# Compile the system dconf database from /etc/dconf/db/local.d. The dconf
+# RPM ships /etc/dconf/profile/user with system-db:local, so gsettings on
+# the host and the xdg-desktop-portal-gtk settings backend (Flatpak apps)
+# read the compiled result at runtime.
+dconf update
 
 # Bake fontconfig caches that stay valid once the image is deployed.
 #
@@ -160,10 +289,11 @@ install_moralerspace_font
 # Resetting the font directories to the epoch mtime the checkout will use
 # and regenerating the caches afterwards ships caches that both list the
 # new directory and validate on the host. This must stay the last step
-# that touches fonts: package installs, removals and vendored files all
-# happen above. Baking the caches also removes the first-login penalty of
-# every user rebuilding a private cache: the shipped caches are trusted
-# as-is, so a fresh session does not scan the font tree at all.
+# that touches fonts: package installs, removals, vendored files and
+# every feature's files tree all happen above. Baking the caches also
+# removes the first-login penalty of every user rebuilding a private
+# cache: the shipped caches are trusted as-is, so a fresh session does
+# not scan the font tree at all.
 bake_fontconfig_caches() {
     find /usr/share/fonts -type d -exec touch -d @0 {} +
     fc-cache -f
@@ -171,24 +301,14 @@ bake_fontconfig_caches() {
 
 bake_fontconfig_caches
 
-# Copy the system file tree over the package defaults. Packages are
-# installed first, so our files always win.
-cp -avf "${REPO_ROOT}/system_files"/. /
-
-# Compile the system dconf database from /etc/dconf/db/local.d. The dconf
-# RPM ships /etc/dconf/profile/user with system-db:local, so gsettings on
-# the host and the xdg-desktop-portal-gtk settings backend (Flatpak apps)
-# read the compiled result at runtime.
-dconf update
-
 # Regenerate the initramfs on top of this image's own package set.
 #
 # The fedora-bootc base bakes an initramfs during its own compose and
 # ships it as /usr/lib/modules/<kver>/initramfs.img. That image reflects
 # the base's package set, not ours: it carries the clevis stack (the base
 # ships clevis for server/cloud automated unlocking) even though
-# packages-remove.txt drops it from the root filesystem, and it cannot
-# carry plymouth (the base installs no plymouth), so `rhgb` on the kernel
+# base-trim drops it from the root filesystem, and it cannot carry
+# plymouth (the base installs no plymouth), so `rhgb` on the kernel
 # command line only brought the splash up after switch_root — the whole
 # initrd phase ran on the raw console. Regenerating here closes both gaps
 # and, more importantly, makes the boot-critical content deliberate: this
@@ -205,20 +325,21 @@ dconf update
 # even if those conf files change shape. Three deltas are ours and
 # intended: plymouth rides along automatically (it is installed in the
 # root filesystem, so the splash covers the initrd phase too) but renders
-# through simpledrm — system_files/usr/share/plymouth/plymouthd.defaults
-# sets UseSimpledrm=1, which flips dracut's 45plymouth dependency from the
-# drm module to simpledrm; without it the generic drm module would ship
-# every KMS driver and ~140 MB of GPU firmware (three quarters of it
-# NVIDIA GSP firmware for nouveau) for no visual gain on this host, since
-# native amdgpu KMS takes over in the real root anyway. At runtime
-# plymouthd also renders the LUKS prompt on simpledrm — safe here
-# because the TPM2 token unlocks unattended and the prompt only appears
-# as a fallback (the plymouth package's default is to avoid simpledrm
-# whenever a prompt may appear). The system_files
-# copy above must therefore precede this step. Network-root support is
-# absent because packages-remove.txt drops dracut-network before this
-# step (local NVMe root only). 50-bootc-clevis.conf goes the same way: it
-# requests the clevis dracut modules whose packages this image removes.
+# through simpledrm — boot's plymouthd.defaults
+# (features/boot/files/usr/share/plymouth/plymouthd.defaults) sets
+# UseSimpledrm=1, which flips dracut's 45plymouth dependency from the drm
+# module to simpledrm; without it the generic drm module would ship every
+# KMS driver and ~140 MB of GPU firmware (three quarters of it NVIDIA GSP
+# firmware for nouveau) for no visual gain on this host, since native
+# amdgpu KMS takes over in the real root anyway. At runtime plymouthd also
+# renders the LUKS prompt on simpledrm — safe here because the TPM2 token
+# unlocks unattended and the prompt only appears as a fallback (the
+# plymouth package's default is to avoid simpledrm whenever a prompt may
+# appear). The files phase above must therefore precede this step.
+# Network-root support is absent because base-trim drops dracut-network
+# before this phase (local NVMe root only). 50-bootc-clevis.conf goes the
+# same way: it requests the clevis dracut modules whose packages this
+# image removes.
 rm -f /usr/lib/dracut/dracut.conf.d/50-bootc-clevis.conf
 
 kernel_version="$(rpm -q --queryformat '%{version}-%{release}.%{arch}' kernel-core)"
@@ -268,7 +389,7 @@ assert_initramfs_content() {
     # token), the bootc/ostree boot flow, the root filesystem, and the
     # splash that keeps the initrd phase off the raw console — rendered by
     # plymouth on the kernel's built-in simpledrm framebuffer (see
-    # plymouthd.defaults in system_files).
+    # plymouthd.defaults in boot's files).
     local required_modules=(
         crypt
         systemd-cryptsetup
@@ -311,9 +432,9 @@ assert_initramfs_content() {
         }
     done
 
-    # And clevis must not ride along: its packages are removed from this
-    # image (packages-remove.txt), so the initramfs and the root
-    # filesystem should agree on its absence.
+    # And clevis must not ride along: base-trim removes its packages from
+    # this image, so the initramfs and the root filesystem should agree on
+    # its absence.
     if grep -qi clevis <<<"${listing}"; then
         echo "initramfs unexpectedly contains clevis; it must track the root filesystem (removed)" >&2
         exit 1
@@ -333,9 +454,10 @@ assert_initramfs_content() {
 assert_initramfs_content
 
 # Ship the cosign public key next to the signature enforcement policy in
-# system_files/etc/containers/policy.json. The Containerfile guarantees the
-# key is part of the build context; without it the image would carry a
-# policy that rejects every future upgrade, so fail loudly, not silently.
+# signing's files (features/signing/files/etc/containers/policy.json).
+# The Containerfile guarantees the key is part of the build context;
+# without it the image would carry a policy that rejects every future
+# upgrade, so fail loudly, not silently.
 if [[ ! -f "${REPO_ROOT}/cosign.pub" ]]; then
     echo "cosign.pub is missing from the build context; refusing to build" \
          "an image whose policy requires signature verification." >&2
@@ -393,49 +515,4 @@ rebrand_os_release() {
 
 rebrand_os_release
 
-# Boot to the greeter: greetd on VT 1 with tuigreet; docs/login.md owns
-# the whole login story. Enabling greetd installs the
-# display-manager.service alias that graphical.target wants, and the
-# unit itself conflicts getty@tty1 and kmsconvt@tty1 — but the base
-# enables kmsconvt@tty1 from its own /etc, so disable it explicitly
-# here for a clean handover. VT 2 and up still spawn the kmscon console
-# on demand through logind's autovt wiring (the base's /etc again),
-# which is the rescue path when the greeter is down.
-systemctl enable greetd.service
-systemctl disable kmsconvt@tty1.service
-systemctl set-default graphical.target
-
-# Multi-user Nix: /nix is the bind mount nix.mount layers over /var/nix
-# (composefs cannot host a persistent toplevel /nix), var-nix.service
-# creates the backing directory before local-fs pulls the mount in, and
-# nix-daemon.service runs the daemon at boot. The service — not the
-# package's socket-activation unit — is deliberate: with the socket unit
-# PID 1 (init_t, confined) has to create the socket file inside an
-# unlabeled /nix, which enforcing SELinux denies. The daemon itself runs
-# unconfined and creates the socket without any policy rule. Shipping
-# the var_run_t file-context rule the socket would need cannot work:
-# file_contexts.local is regenerated by libsemanage from the semanage
-# store and preserved as host /etc state, so an image copy loses the
-# merge. Measured on this host's first boot; docs/nix.md records it.
-systemctl enable var-nix.service
-systemctl enable nix.mount
-systemctl enable nix-daemon.service
-
-# Secret Service: oo7's user unit is enabled globally so the daemon —
-# and with it the keyring unlock — is up at every session start. The
-# unit is also D-Bus-activated on org.freedesktop.secrets, so the
-# enable is a timing choice, not a functional one: with it, the
-# TPM-sealed user credential (docs/login.md) unlocks the keyring
-# before the first client asks; without it, the first Secret Service
-# client triggers the same unlock a moment later. Harmless for users
-# without a credential — the daemon then starts locked and prompts on
-# demand. `--global` links the unit into every user's default.target,
-# the user-manager counterpart of `systemctl enable`.
-systemctl --global enable oo7-daemon.service
-
-# Keep updates manual on deployed hosts. fedora-bootc's presets enable
-# bootc-fetch-apply-updates.timer (weekly fetch+apply); this host updates
-# on demand with `bootc upgrade`, matching the pre-migration behavior
-# (rpm-ostreed-automatic was never enabled here either). Delete this line
-# to go back to automatic weekly staging.
-systemctl disable bootc-fetch-apply-updates.timer
+apply_services

@@ -1,0 +1,10 @@
+# Packages installed by the wifi feature. One per line; blank lines and
+# # comments are ignored.
+#
+# fedora-bootc ships no wireless userspace: no NetworkManager wifi
+# plugin, no supplicant, no regulatory database. The host radio (Realtek
+# RTL8852BE) is covered by the stock rtw89_8852be driver and by
+# realtek-firmware, which the base already ships.
+NetworkManager-wifi
+wpa_supplicant
+wireless-regdb
