@@ -10,19 +10,23 @@ in this repository instead of being tweaked on the machine by hand. Sway
 is the window manager shipped today; it starts from a greetd/tuigreet
 login whose session picker lists every window manager the image
 carries, so more can be added to the same image rather than built as
-separate variants. What the
-layer changes, and where each decision is recorded, is mapped in
-[docs/changes.md](docs/changes.md).
+separate variants. What the layer changes is organized by feature:
+every directory under `features/` is one self-contained concern — its
+packages, its configuration files, its services, and the README that
+records the decisions behind them.
 
 ## Repository layout
 
 ```text
-Containerfile              # build entrypoint: FROM fedora-bootc:<major>, runs build.sh
-build_files/               # build.sh, packages.txt, packages-remove.txt
-system_files/              # copied over package defaults, by absolute path
+features/<name>/           # one directory per feature:
+                           #   packages.txt, files/, services.txt,
+                           #   build.sh (rare), README.md, verify.md
+build_files/build.sh       # the phase runner over features/ + image-level
+                           # contracts (initramfs, identity, signing key)
+Containerfile              # build entrypoint: FROM fedora-bootc:<major>
 .github/workflows/         # build, lockfile verification
 cosign.pub                 # signature verification key shipped in the image
-docs/                      # deep dives; changes.md is the index
+docs/                      # cross-cutting: deploy.md, verification.md
 ```
 
 Every publishing build is rechunked into per-package layers and pushed
@@ -69,14 +73,15 @@ Details: [docs/deploy.md](docs/deploy.md).
 
 ## Documentation
 
-- [docs/changes.md](docs/changes.md) — what the image changes, and the
-  index mapping every area to its owning document.
-- [AGENTS.md](AGENTS.md) — the working rules for this repository:
-  where each kind of change goes and the documentation conventions.
-  The local verification checklists live in
+- `features/*/README.md` — what each feature changes, why, and how to
+  override it; the directory listing is the map of the image.
+- [AGENTS.md](AGENTS.md) — the working rules for this repository: the
+  feature layout, where each kind of change goes and the documentation
+  conventions. The global verification checklists live in
   [docs/verification.md](docs/verification.md).
-- [docs/users.md](docs/users.md) — creating interactive users and the
-  pam-u2f YubiKey login factor (day-2 host operation).
+- [features/users/README.md](features/users/README.md) — creating
+  interactive users and the pam-u2f YubiKey login factor (day-2 host
+  operation).
 
 ## License
 
