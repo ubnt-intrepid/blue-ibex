@@ -67,9 +67,13 @@ strip_line() {
 
 # Collect a package list across every feature: each
 # features/*/<name> file (packages.txt or packages-remove.txt)
-# contributes its non-comment lines. Duplicates are dropped — a package
-# pinned by two features is legal (the first listing wins) but worth a
-# note in the log.
+# contributes its non-comment lines. The result is sorted: the dnf5
+# transaction's input must be a pure function of the package SET, so
+# feature order, feature names and list ordering inside a feature
+# cannot influence the image (dnf5's transaction order — and with it
+# sysusers UID allocation — is sensitive to the argument sequence).
+# Duplicates are dropped with a note — a package pinned by two
+# features is legal, but worth seeing in the log.
 collect_packages() {
     local name="$1"
     local feature file line pkg
@@ -88,7 +92,7 @@ collect_packages() {
             seen["${pkg}"]=1
             printf '%s\n' "${pkg}"
         done < "${file}"
-    done
+    done | LC_ALL=C sort -u
 }
 
 # Install every collected package as one dnf5 transaction. Remember
