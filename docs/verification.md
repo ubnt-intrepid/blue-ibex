@@ -22,106 +22,93 @@ Inspect the result without booting it:
 
 ```bash
 podman run --rm -it localhost/blue-ibex:latest bash
+```
 
-# inside the container:
-rpm -q sway fcitx5 fcitx5-skk zsh chezmoi git nautilus
-rpm -q kmscon kmscon-freetype   # console stack: kmscon rides in the base, freetype is our pin
-rpm -q NetworkManager-tui                              # nmtui: the one kept convenience TUI
-rpm -q rsync zip strace lm_sensors                     # console rescue kit (2026-12 inventory)
-rpm -q podman-tui lazygit gdu pamixer nload iftop fzf sysstat   # -> all "not installed": day-2 nix installs
-# lm_sensors.service is a preset-enabled boot oneshot — stock behavior
-# for the package, recorded so a preset change is caught here.
-systemctl is-enabled lm_sensors.service
-# Host-side native build baseline (2026-12): the toolchain, CPython's
-# link set, and libatomic ride in (the packages.txt block comment owns
-# the rationale); the smoke build proves the headers resolve and the
-# compiler actually links. kernel-devel, tk-devel and libyaml-devel
-# are the deliberate exclusions — checked so an accidental inclusion
-# via a future dependency change shows up here.
-rpm -q libatomic gcc gcc-c++ make patch glibc-devel openssl-devel zlib-ng-compat-devel readline-devel sqlite-devel bzip2-devel xz-devel libffi-devel gdbm-devel libuuid-devel ncurses-devel
-rpm -q kernel-devel tk-devel libyaml-devel   # -> all "not installed"
-echo 'int main(void){return 0;}' | cc -x c - -o /tmp/cc-smoke && /tmp/cc-smoke && echo cc-ok
-rpm -q breeze-gtk-gtk3 breeze-gtk-gtk4 breeze-cursor-theme papirus-icon-theme qt6ct
-rpm -q fontawesome-7-free-fonts
-ls -l /usr/share/fonts/moralerspace-argon-hw/
-# Regression check for the baked fontconfig caches (the long comment in
-# build_files/build.sh explains why they exist): simulate the epoch
-# mtimes of an ostree checkout, then confirm that a user with an empty
-# HOME still enumerates the vendored font through the shipped caches.
-find /usr/share/fonts -type d -exec touch -d @0 {} +
-env HOME=/tmp/fresh fc-list | grep -i moralerspace
-# Login front-end (docs/login.md): greetd + tuigreet on VT 1, the
-# console fallback on VT 2+, and the PAM deltas that route the entry
-# points into the PIN-requiring stack.
-rpm -q greetd tuigreet
-systemctl is-enabled greetd.service               # -> enabled (display-manager alias)
-systemctl is-enabled kmsconvt@tty1.service        # -> disabled: greetd owns VT 1
+The general package inventory is intentionally not repeated here. Each
+change should prove the behavior it modifies: build-time assertions cover
+initramfs and package-manager deltas, while only the affected host
+surface belongs in the relevant change-specific check below.
+
+## Change-specific container checks
+
+Run these only when changing the named area.
+
+### Packages or package removal
+
+```bash
+# Verify only the package or set whose behavior is changing.
+rpm -q sway foot waybar  # replace with the package names under test
+```
+
+For package removals, also verify the corresponding leave-in or absent
+behavior on a booted host. The package inventory in
+`build_files/packages.txt` and `build_files/packages-remove.txt` is the
+source of truth; do not maintain a historical inventory here.
+
+For the host native-build baseline:
+
+```bash
+rpm -q libatomic gcc gcc-c++ make patch glibc-devel openssl-devel \
+    zlib-ng-compat-devel readline-devel sqlite-devel bzip2-devel \
+    xz-devel libffi-devel gdbm-devel libuuid-devel ncurses-devel
+echo 'int main(void){return 0;}' | cc -x c - -o /tmp/cc-smoke \
+    && /tmp/cc-smoke \
+    && echo cc-ok
+```
+
+### Login, PAM, or YubiKey
+
+```bash
+rpm -q greetd tuigreet pam-u2f pamu2fcfg
+systemctl is-enabled greetd.service
+systemctl is-enabled kmsconvt@tty1.service
 grep 'substack *password-auth' /etc/pam.d/greetd /etc/pam.d/login
 ! grep pam_oo7 /etc/pam.d/login
 cat /etc/greetd/config.toml
-cat /usr/lib/tmpfiles.d/tuigreet.conf             # the remember-features cache dir
-cat /etc/kmscon/kmscon.conf
-# YubiKey login factor (docs/users.md): the module and the enrollment
-# tool ride in; the authselect wiring itself is day-2 host state,
-# invisible to a container.
-rpm -q pam-u2f pamu2fcfg
-rpm -q pam_yubico                                      # -> "not installed": challenge-response dropped
-rpm -q opensc gnupg2-scdaemon pcsc-lite-ccid            # other interfaces + the CCID reader driver
-# Secret Service (docs/login.md): the daemon and its portal backend
-# ride in, the daemon's user unit is enabled globally and carries the
-# ImportCredential line the keyring unlock rides on; the PAM module is
-# gone for good.
-rpm -q oo7-daemon oo7-portal
-rpm -q pam_oo7                                    # -> "not installed"
-grep ImportCredential= /usr/lib/systemd/user/oo7-daemon.service
-ls /etc/systemd/user/default.target.wants/        # -> oo7-daemon.service
-# SELinux tools for host-side policy state (docs/nix.md).
-rpm -q policycoreutils-python-utils libselinux-utils
-# Multi-user Nix (docs/nix.md): the daemon set rides in, and the
-# /var/nix bind mount and the daemon service are enabled.
-rpm -q nix nix-daemon nix-legacy
-systemctl is-enabled nix.mount var-nix.service nix-daemon.service
-cat /etc/vconsole.conf
-# Regression check: the custom TTY keymap must actually load. Its include
-# directive resolves against kbd-misc's jp106.map.gz in the same
-# directory, so a kbd data relocation fails here loudly instead of the
-# console silently reverting to the default layout.
-loadkeys -b jp106-nocaps >/dev/null && echo keymap-ok
-cat /etc/gtk-3.0/settings.ini
+cat /usr/lib/tmpfiles.d/tuigreet.conf
+```
+
+See [login.md](login.md) and [users.md](users.md) for the host-side
+PAM, enrollment, keyring and console checks.
+
+### Fonts or theming
+
+```bash
+ls -l /usr/share/fonts/moralerspace-argon-hw/
+find /usr/share/fonts -type d -exec touch -d @0 {} +
+env HOME=/tmp/fresh fc-list | grep -i moralerspace
 cat /etc/dconf/db/local.d/00-theme
-ls -l /etc/dconf/db/local   # compiled by `dconf update` during the build
+ls -l /etc/dconf/db/local
 cat /etc/sway/config.d/20-appearance.conf
 cat /etc/xdg/foot/foot.ini
-# Migration sanity (fedora-bootc base): the desktop essentials the old
-# uBlue base used to carry are explicit pins now, and the new base's
-# server/cloud baggage is gone.
-rpm -q flatpak pipewire wireplumber pipewire-pulseaudio NetworkManager-wifi wpa_supplicant
-rpm -q kernel-modules-extra glibc-langpack-ja glibc-langpack-en google-noto-color-emoji-fonts zram-generator-defaults
-systemctl is-enabled firewalld
-systemctl is-enabled bootc-fetch-apply-updates.timer   # -> disabled: updates stay manual
-rpm -q clevis kdump-utils realmd openssh-server sssd-common   # -> all "not installed"
-rpm -q openssh openssh-clients   # -> installed: outbound ssh stays
-# The initramfs is regenerated by the build (build_files/build.sh) and
-# its assertions ran there; this re-checks the shipped artifact. Expect
-# all eight modules, all three files, both directory entries, and no
-# clevis or GPU firmware output.
-IMG=/usr/lib/modules/*/initramfs.img
-lsinitrd $IMG usr/lib/dracut/modules.txt | grep -xE 'crypt|systemd-cryptsetup|tpm2-tss|ostree|bootc|btrfs|plymouth|simpledrm'
-lsinitrd $IMG | grep -E 'usr/bin/(systemd-cryptsetup|plymouthd)$|libcryptsetup-token-systemd-tpm2.so$'
-lsinitrd $IMG | grep -E '^d.* (root|sysroot)$'
-! lsinitrd $IMG | grep -qi clevis
-! lsinitrd $IMG | grep -E 'firmware/(nvidia|amdgpu)/'
-# The qemu-user-static family is removed as well (the cross-arch
-# container dev it was kept for at the migration never happened); the
-# note in build_files/packages-remove.txt records the decision.
-rpm -q qemu-user-static qemu-user-static-aarch64       # -> "not installed"
+```
+
+### Nix
+
+```bash
+rpm -q nix nix-daemon nix-legacy
+systemctl is-enabled nix.mount var-nix.service nix-daemon.service
+```
+
+Then run `nix store info` and the SELinux/PATH checks from [nix.md](nix.md)
+on a booted host.
+
+### Japanese keyboard or kmscon
+
+```bash
+cat /etc/vconsole.conf
+loadkeys -b jp106-nocaps >/dev/null && echo keymap-ok
+cat /etc/kmscon/kmscon.conf
 ```
 
 ## Host checks
 
-The console login only engages on a booted host — a container has no
-DRM device and no logind sessions — so finish on the host after one
-console login:
+The console login and hardware checks require a booted host. Run only
+the subsection relevant to the change.
+
+### Login and YubiKey
+
+For login or authentication changes:
 
 ```bash
 systemctl status greetd.service                    # active, tuigreet on VT 1
@@ -142,24 +129,20 @@ systemctl status greetd.service                    # active, tuigreet on VT 1
 busctl --user get-property org.freedesktop.secrets \
     /org/freedesktop/secrets/collection/login \
     org.freedesktop.Secret.Collection Locked      # -> "b false"
-# Boot-console noise, expected and harmless: dracut's 90crypt module
-# logs one "Failed to start systemd-cryptsetup@luks\x2d…" per boot
-# (a double-escaped unit name in the udev rule it generates; dracut
-# issue #723). The unlock itself succeeds, and plymouth in the
-# regenerated initramfs keeps the console copy off the panel; only the
-# journal line remains.
-journalctl -b | grep 'Failed to start systemd-cryptsetup'
-# Nix daemon: running since boot, and any user reaches the store
-# through its socket (docs/nix.md).
-systemctl status nix-daemon.service
-nix store info                                    # as any user: "Store URL: daemon"
 # The pcsc-lite-ccid pin, end to end (docs/users.md): with a YubiKey
 # inserted, pcscd must see the reader and the OpenPGP application must
 # list. Without the driver this fails with "no smart card readers".
 ykman openpgp info
-# AVC triage path on this image: no auditd, so grep the journal
-# (docs/nix.md records the mechanism).
-journalctl -b -g avc
+```
+
+### Nix
+
+For Nix, mount or SELinux changes:
+
+```bash
+systemctl status nix-daemon.service
+nix store info                                    # as any user: "Store URL: daemon"
+journalctl -b -g avc                              # diagnose SELinux failures only
 ```
 
 ## Local build vs published image

@@ -58,23 +58,15 @@ the result. The verification checklists live in
 - **Sway defaults**: `system_files/etc/sway/config.d/*.conf`, loaded
   via Fedora's layered include. Per-user overrides belong in
   `~/.config/sway/config.d/` and win on file-name collision.
-- **Login front-end**: [docs/login.md](docs/login.md) covers the stack —
-  greetd + tuigreet on VT 1 with the session picker over
-  `/usr/share/wayland-sessions`, the `password-auth` substack in
-  `/etc/pam.d/greetd` and `/etc/pam.d/login`, the oo7 keyring unlock
-  from a TPM-sealed user credential, and the kmscon console fallback on
-  VT 2 and up.
+- **Login front-end**: [docs/login.md](docs/login.md) owns the greetd,
+  PAM, keyring and console-stack details.
 - **Enable a service**: add `systemctl enable <unit>` to
   `build_files/build.sh` (the same offline mechanism the
   `bootc-fetch-apply-updates.timer` disable at the end uses).
-- **Change initramfs content**: the regeneration, its levers, and its
-  content assertions live in `build_files/build.sh` — read the comment
-  block there before changing any of it. Three levers: package state
-  (plymouth in; clevis and dracut-network out), the base's dracut
-  configuration at `/usr/lib/dracut/dracut.conf.d/*-bootc-*.conf`, and
-  `system_files/usr/share/plymouth/plymouthd.defaults` — the plymouth
-  package's defaults plus the one `UseSimpledrm=1` override; when
-  rebasing, re-sync its other values from the package file.
+- **Change initramfs content**: regeneration and assertions live in
+  `build_files/build.sh` — read that block before changing it. Do not
+  duplicate initramfs checks in `docs/verification.md`; the build's
+  assertions are the gate for initramfs behavior.
 - **Rebase onto a new base**: change the `FROM` line in the
   `Containerfile`, and keep the `BASE_IMAGE` env in
   `.github/workflows/build.yml` in sync (CI reads the base's version
@@ -103,7 +95,7 @@ request. Allowlist policy and details: [docs/deploy.md](docs/deploy.md).
 
 ## Local verification
 
-Build the image, then run the container and host checklists in
+Build the image, then run the relevant container and host checks in
 [docs/verification.md](docs/verification.md) before pushing:
 
 ```bash
