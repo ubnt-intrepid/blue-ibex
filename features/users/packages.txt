@@ -1,7 +1,0 @@
-pam-u2f
-pamu2fcfg
-yubikey-manager
-fprintd-pam
-opensc
-gnupg2-scdaemon
-pcsc-lite-ccid

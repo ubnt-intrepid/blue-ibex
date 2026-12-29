@@ -1,6 +1,0 @@
-breeze-gtk-gtk3
-breeze-gtk-gtk4
-breeze-cursor-theme
-papirus-icon-theme
-qt6ct
-dconf

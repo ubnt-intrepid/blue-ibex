@@ -36,7 +36,8 @@ set -euo pipefail
 # Image-level work with no feature owner — the initramfs regeneration
 # and its assertions, the os-release rebrand, the signing-key install,
 # the fontconfig bake — stays in this runner because it is a contract
-# spanning features; boot/ and signing/ own the inputs and documentation
+# spanning features; host-base/ owns boot inputs and build_files/signing/
+# owns distribution trust policy and documentation.
 # for the parts that have content.
 #
 # The last build step, `bootc container lint`, is a separate RUN in the
@@ -152,7 +153,7 @@ remove_packages() {
 }
 
 # Feature-specific build steps. A feature ships build.sh only when it
-# needs work beyond packages, files and services (fonts/ vendoring is
+# needs work beyond packages, files and services (desktop/ font vendoring is
 # the one today). They run after the package transactions and before the
 # files phase, with FEATURE_DIR pointing at the feature's directory in
 # the build context.
@@ -265,6 +266,15 @@ remove_packages
 run_feature_scripts
 copy_feature_files
 
+# Distribution and signature policy is image infrastructure, not a feature:
+# it is owned by the build/distribution pipeline and copied independently of
+# the feature runner. This keeps rechunking, signing and host trust policy
+# together as release contracts instead of treating signing as an image
+# application concern.
+if [[ -d "${REPO_ROOT}/build_files/signing/files" ]]; then
+    cp -avf "${REPO_ROOT}/build_files/signing/files"/. /
+fi
+
 # Compile the system dconf database from /etc/dconf/db/local.d. The dconf
 # RPM ships /etc/dconf/profile/user with system-db:local, so gsettings on
 # the host and the xdg-desktop-portal-gtk settings backend (Flatpak apps)
@@ -311,7 +321,7 @@ bake_fontconfig_caches
 # ships it as /usr/lib/modules/<kver>/initramfs.img. That image reflects
 # the base's package set, not ours: it carries the clevis stack (the base
 # ships clevis for server/cloud automated unlocking) even though
-# base-trim drops it from the root filesystem, and it cannot carry
+# host-base removes it from the root filesystem, and it cannot carry
 # plymouth (the base installs no plymouth), so `rhgb` on the kernel
 # command line only brought the splash up after switch_root — the whole
 # initrd phase ran on the raw console. Regenerating here closes both gaps
@@ -329,8 +339,8 @@ bake_fontconfig_caches
 # even if those conf files change shape. Three deltas are ours and
 # intended: plymouth rides along automatically (it is installed in the
 # root filesystem, so the splash covers the initrd phase too) but renders
-# through simpledrm — boot's plymouthd.defaults
-# (features/boot/files/usr/share/plymouth/plymouthd.defaults) sets
+# through simpledrm — host-base's plymouthd.defaults
+# (features/host-base/files/usr/share/plymouth/plymouthd.defaults) sets
 # UseSimpledrm=1, which flips dracut's 45plymouth dependency from the drm
 # module to simpledrm; without it the generic drm module would ship every
 # KMS driver and ~140 MB of GPU firmware (three quarters of it NVIDIA GSP
@@ -340,7 +350,7 @@ bake_fontconfig_caches
 # unlocks unattended and the prompt only appears as a fallback (the
 # plymouth package's default is to avoid simpledrm whenever a prompt may
 # appear). The files phase above must therefore precede this step.
-# Network-root support is absent because base-trim drops dracut-network
+# Network-root support is absent because host-base removes dracut-network
 # before this phase (local NVMe root only). 50-bootc-clevis.conf goes the
 # same way: it requests the clevis dracut modules whose packages this
 # image removes.
@@ -393,7 +403,7 @@ assert_initramfs_content() {
     # token), the bootc/ostree boot flow, the root filesystem, and the
     # splash that keeps the initrd phase off the raw console — rendered by
     # plymouth on the kernel's built-in simpledrm framebuffer (see
-    # plymouthd.defaults in boot's files).
+    # plymouthd.defaults in host-base's files).
     local required_modules=(
         crypt
         systemd-cryptsetup
@@ -436,7 +446,7 @@ assert_initramfs_content() {
         }
     done
 
-    # And clevis must not ride along: base-trim removes its packages from
+    # And clevis must not ride along: host-base removes its packages from
     # this image, so the initramfs and the root filesystem should agree on
     # its absence.
     if grep -qi clevis <<<"${listing}"; then
@@ -458,7 +468,7 @@ assert_initramfs_content() {
 assert_initramfs_content
 
 # Ship the cosign public key next to the signature enforcement policy in
-# signing's files (features/signing/files/etc/containers/policy.json).
+# build_files/signing/files/etc/containers/policy.json.
 # The Containerfile guarantees the key is part of the build context;
 # without it the image would carry a policy that rejects every future
 # upgrade, so fail loudly, not silently.

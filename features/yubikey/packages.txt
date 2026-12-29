@@ -1,0 +1,7 @@
+fprintd-pam
+gnupg2-scdaemon
+opensc
+pam-u2f
+pamu2fcfg
+pcsc-lite-ccid
+yubikey-manager

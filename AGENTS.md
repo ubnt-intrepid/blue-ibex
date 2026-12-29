@@ -22,7 +22,8 @@ does with the result. The global verification checklists live in
 | Path | Role |
 |---|---|
 | `features/<name>/` | One directory per feature: package lists, files tree, service actions, an optional build step, and the README that owns the feature's rationale. The directory listing is the map of what the image changes. |
-| `build_files/build.sh` | The phase runner: fixed-order phases that consume every feature (install, remove, feature scripts, files, dconf, fontconfig bake, initramfs + assertions, signing key, os-release rebrand, services). Heavily commented — read it before changing build behavior. |
+| `build_files/build.sh` | The phase runner: fixed-order phases that consume every feature (install, remove, feature scripts, files, dconf, fontconfig bake, initramfs + assertions, distribution policy, signing key, os-release rebrand, services). Heavily commented — read it before changing build behavior. |
+| `build_files/signing/` | Distribution infrastructure: signature policy and registry configuration copied into the image outside the feature runner. |
 | `cosign.pub` | Signature verification key, shipped in the image; the build fails without it. |
 | `docs/` | Cross-cutting documents only: [deploy.md](docs/deploy.md) (build, publish, deploy, signing) and [verification.md](docs/verification.md) (the global checklists). |
 | `.github/workflows/` | Build and lockfile verification. |
@@ -55,15 +56,15 @@ them. Rules that keep the layout sound:
   `build.sh` must not depend on another feature having run.
 - **One file, one owner.** A component's packages, files and services
   belong to the feature that owns the component (kmscon lives wholly in
-  `login/`, waybar wholly in `sway/`). Cross-cutting supply sets get
-  their own feature (`fonts/`, `theming/`); the narrative that spans
+  `identity/`, waybar wholly in `desktop/`). Cross-cutting supply sets get
+  their own feature (for example `gnupg/`); the narrative that spans
   features lives in the owner's README and is pointed to, not
   duplicated.
-- **Image-level contracts stay in the runner.** The initramfs
+- **Image-level and distribution contracts stay in the runner.** The initramfs
   regeneration and its assertions, the fontconfig bake, the os-release
-  rebrand and the signing-key install span features, so they live in
-  `build_files/build.sh`; `boot/` and `signing/` own their inputs and
-  documentation.
+  rebrand, rechunk/sign/publish policy and the signing-key install span
+  features, so they live in `build_files/` and `docs/deploy.md`;
+  `host-base/` owns boot inputs and `build_files/signing/` owns trust policy.
 
 ## Documentation rules
 
@@ -90,7 +91,7 @@ them. Rules that keep the layout sound:
   change, a weak dependency, a deliberate absence) say so in the
   feature's README.
 - **Remove a base-image package**: append it to
-  `features/base-trim/packages-remove.txt`. Names the base no longer
+  `features/host-base/packages-remove.txt`. Names the base no longer
   ships are skipped, not fatal.
 - **Change a config file**: edit or add under the owning feature's
   `files/` at the absolute path. Packages install before the files
@@ -102,11 +103,11 @@ them. Rules that keep the layout sound:
 - **A build step beyond packages/files/services**: add
   `features/<name>/build.sh`. It runs in the feature-scripts phase,
   after the package transactions and before the files phase; this is
-  rare (`fonts/` is the only one today).
-- **Sway defaults**: `features/sway/files/etc/sway/config.d/*.conf`,
+  rare (`desktop/` owns the one vendoring script today).
+- **Sway defaults**: `features/desktop/files/etc/sway/config.d/*.conf`,
   loaded via Fedora's layered include. Per-user overrides belong in
   `~/.config/sway/config.d/` and win on file-name collision.
-- **Login front-end**: [features/login/README.md](features/login/README.md)
+- **Login front-end**: [features/identity/README.md](features/identity/README.md)
   owns the greetd, PAM, keyring and console-stack details.
 - **Change initramfs content**: regeneration and assertions live in
   `build_files/build.sh` — read that block before changing it. Do not
@@ -127,10 +128,10 @@ them. Rules that keep the layout sound:
      Fedora's `start-sway` does for Sway, and point a
      `files/usr/share/wayland-sessions/<name>.desktop` entry at
      it — tuigreet lists these entries, so the window manager becomes a
-     login-time choice (features/login owns the greeter).
+     login-time choice (features/identity owns the greeter).
   4. Make sure `fcitx5` still autostarts in that session; the Sway path
      relies on sway-systemd's XDG autostart handling
-     (features/fcitx5 ships the entry), and without the environment.d
+     (features/desktop ships the entry), and without the environment.d
      import theming and fcitx5 silently break in the new session.
 
 After editing a workflow's `uses:` line, regenerate

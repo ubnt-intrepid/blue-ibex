@@ -31,4 +31,4 @@ forwarded variables, so the Breeze Dark palette reaches the prompt only
 when the agent inherited the session environment.
 
 The YubiKeys' OpenPGP/scdaemon side is
-[users'](../users/README.md) story.
+[YubiKey](../yubikey/README.md) story.
