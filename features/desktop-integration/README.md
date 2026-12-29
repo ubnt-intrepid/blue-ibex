@@ -11,7 +11,6 @@ on wlroots compositors.
 
 A second window manager outside the wlroots family would need its own
 portal backend added here (and its own session stack; AGENTS.md records
-the recipe). Package rationale lives as comments in `packages.txt`; no
-system-side configuration ships — the packaged defaults are correct,
-and per-user portal settings take effect through the usual desktop
-mechanisms.
+the recipe). No system-side configuration ships — the packaged defaults
+are correct, and per-user portal settings take effect through the usual
+desktop mechanisms.

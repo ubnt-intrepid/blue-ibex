@@ -17,7 +17,6 @@ pciutils, ripgrep (content search over logs and configs), NetworkManager
 is down — the base already ships it; the pin keeps it user-installed
 against base-trim's sweep), and the SELinux tooling
 (policycoreutils-python-utils, libselinux-utils) for host-side semanage
-and AVC triage.
-
-Per-package rationale lives as comments in `packages.txt`; the
-deliberately-dropped list and the rule itself are there too.
+and AVC triage. sysstat was in the first cut and dropped again:
+Fedora's presets enable its sampling timers, and a standing collector
+is too much for the occasional iostat — a nix install away.

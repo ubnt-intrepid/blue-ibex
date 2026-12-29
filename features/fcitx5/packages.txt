@@ -1,20 +1,7 @@
-# Packages installed by the fcitx5 feature (Japanese input). One per
-# line; blank lines and # comments are ignored.
-#
-# fcitx5-autostart is intentionally not used: its /etc/profile.d script
-# exports GTK_IM_MODULE, which is discouraged on Wayland. We ship our own
-# XDG autostart entry in files/etc/xdg/autostart/ instead; how fcitx5
-# starts and the environment it needs: README.md.
 fcitx5
 fcitx5-skk
 fcitx5-configtool
 fcitx5-gtk
 fcitx5-qt
-# Locale data. fedora-bootc ships only glibc-minimal-langpack; the uBlue
-# base carried glibc-all-langpacks. ja_JP.UTF-8 is the working locale for
-# the desktop, but hosts switched over from an anaconda install keep
-# LANG=en_US.UTF-8 in /etc/locale.conf, and without en_US.utf8 present
-# setlocale() fails process-wide (foot: "invalid locale, falling back to
-# 'C-UTF-8'"). Ship both langpacks so either locale.conf choice works.
 glibc-langpack-ja
 glibc-langpack-en

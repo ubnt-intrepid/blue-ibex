@@ -139,7 +139,14 @@ authfile and enrollment stay host-side either way.
 - `opensc`, `gnupg2-scdaemon` and the `pcsc-lite-ccid` reader driver
   ship for the same tokens' other interfaces (PIV, OpenPGP); none is
   wired into login. `pam_yubico` (challenge-response) is no longer
-  shipped — nothing used it.
+  shipped — nothing used it. The uBlue base carried the first two;
+  fedora-bootc ships none of them, so they are plain pins now.
+- The `pcsc-lite-ccid` pin is load-bearing for the tokens' other
+  interfaces: pcscd itself rides in via yubikey-manager's pyscard
+  dependency, but without the CCID driver it saw no readers — opensc's
+  tools and ykman's piv/openpgp subcommands could not reach the key,
+  while scdaemon (built-in CCID support, no pcscd) worked all along.
+  Pinning the driver closes that gap.
 - AVC triage if something misbehaves: `journalctl -b -g avc` — no auditd
   runs on this image, so the kernel's audit lines land in the journal
   and there is no ausearch ([../nix/README.md](../nix/README.md) records the mechanism).

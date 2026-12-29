@@ -38,6 +38,15 @@ package ships Moralerspace, so this feature vendors it at build time:
 - Users who prefer their own copy can still install one under
   `~/.local/share/fonts`; fontconfig prefers the user copy.
 
+## Build pins
+
+- `curl` and `unzip` — the download/verify/unpack tools `build.sh`
+  uses. The base image ships both, but they are pinned so a base change
+  cannot break the vendoring silently.
+- `fontconfig` — the bake in `build_files/build.sh` calls `fc-cache`,
+  and fedora-bootc ships no fontconfig at all (no GUI stack), so this
+  pin is load-bearing for the build itself.
+
 ## The kernel TTY font
 
 `/etc/vconsole.conf` sets `FONT=eurlatgr`, a kbd-misc font covering the

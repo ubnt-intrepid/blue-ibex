@@ -1,18 +1,9 @@
-# Packages installed by the sway feature (the shell: session stack plus
-# its Ayu Mirage look). One per line; blank lines and # comments are
-# ignored.
-#
-# Sway session and Fedora's recommended configuration. The WM is chosen
-# at the greeter's session picker over /usr/share/wayland-sessions
-# (features/login), not a build-time variant; any additional window
-# manager's packages belong in its own feature.
 sway
 sway-config-fedora
 sway-systemd
 swaybg
 swayidle
 swaylock
-# Sway desktop components
 waybar
 foot
 rofi
@@ -21,21 +12,6 @@ grim
 slurp
 wev
 wlr-randr
-# Dynamic display profiles for the dock / external-monitor setups;
-# profiles are host-specific, so nothing ships in this feature's files.
-# The wiring is user-side too: kanshi reads only
-# ~/.config/kanshi/config (no /etc/xdg fallback) and exits with an error
-# when it is missing, so enabling the shipped user unit globally would
-# leave a restart-looping failed unit for every user without profiles.
-# Users write their profiles and run
-# `systemctl --user enable kanshi.service`; the unit binds to
-# graphical-session.target, so it keeps working under any future WM.
-# README.md owns the day-2 procedure.
 kanshi
-# Media control for waybar's mpris module: playerctld tracks the active
-# player through D-Bus activation.
 playerctl
-# Shell icons: Font Awesome 7 Solid, referenced by name in
-# /etc/xdg/waybar/style.css. A weak dependency of waybar in Fedora; pinned
-# so the themed bar cannot lose its icons silently.
 fontawesome-7-free-fonts

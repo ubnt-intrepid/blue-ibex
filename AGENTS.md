@@ -35,12 +35,12 @@ its directory:
 
 ```text
 features/<name>/
-  packages.txt         # packages to install; comments carry the rationale
-  packages-remove.txt  # packages to remove (base-trim is the only user today)
+  packages.txt         # packages to install — a bare list, no comments
+  packages-remove.txt  # packages to remove, same bare-list format
   files/               # copied over package defaults, by absolute path
   services.txt         # enable/disable/global-enable/global-disable/set-default lines
   build.sh             # rare: a build step beyond packages/files/services
-  README.md            # the feature's rationale, mechanisms, override paths
+  README.md            # the feature's rationale — packages, files, services
   verify.md            # change-specific checks (optional)
 ```
 
@@ -67,9 +67,10 @@ them. Rules that keep the layout sound:
 
 ## Documentation rules
 
-- Rationale for packages lives with the code: a comment in the
-  feature's `packages.txt`. Keep that convention; a package pin against
-  a base-image change or a weak dependency says so on the spot.
+- Package lists are bare: one package per line, blank lines allowed, no
+  comments. Every rationale — package pins against base-image changes,
+  weak-dependency notes, deliberately-absent packages — lives in the
+  feature's README, next to the files and services it explains.
 - Files under `features/*/files/` ship without comments. Accumulated
   comment blocks make three-way merges against the distribution files
   they shadow fragile, so the decisions behind a config file — its
@@ -85,8 +86,9 @@ them. Rules that keep the layout sound:
 
 - **Add a package**: append it to the owning feature's
   `packages.txt` — or create a feature directory (schema above) when
-  nothing owns the concern. Non-obvious pins say so in a comment on
-  the spot.
+  nothing owns the concern. Non-obvious pins (against a base-image
+  change, a weak dependency, a deliberate absence) say so in the
+  feature's README.
 - **Remove a base-image package**: append it to
   `features/base-trim/packages-remove.txt`. Names the base no longer
   ships are skipped, not fatal.

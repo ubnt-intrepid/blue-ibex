@@ -1,23 +1,8 @@
-# Packages installed by the platform feature (hardware and host
-# baseline). One per line; blank lines and # comments are ignored.
-
-# Thunderbolt device management (bolt).
 bolt
-# Power-profiles compatibility over tuned; waybar's power-profiles-daemon
-# module cycles profiles through it.
 tuned-ppd
 tuned-switcher
-# Extra kernel driver set the uBlue base shipped; the stock kernel plus
-# kernel-modules alone do not cover every laptop peripheral.
 kernel-modules-extra
-# zram swap: the base ships zram-generator but no default configuration,
-# and without it the machine has no swap at all.
 zram-generator-defaults
-# Userspace OOM policy (systemd-oomd itself ships in the base and is
-# preset-enabled there; this package carries the desktop defaults for it).
 systemd-oomd-defaults
-# Per-user resource slices for graphical sessions; preset-enabled.
 uresourced
-# Firewall. The uBlue base enabled firewalld and the deployed host runs
-# it, so keep the machine's network exposure unchanged. Preset-enabled.
 firewalld

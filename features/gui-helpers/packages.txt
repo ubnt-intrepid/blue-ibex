@@ -1,13 +1,4 @@
-# Packages installed by the gui-helpers feature. One per line; blank
-# lines and # comments are ignored.
-#
-# These are compositor-independent GUI helpers. Remove the ones you do
-# not use to keep the common layer smaller — this feature exists to be
-# the removable tail of the desktop.
 blueman
-# File manager; rides on the gvfs stack (desktop-integration), which
-# brings udisks2 with it.
 nautilus
 network-manager-applet
-# Connection editing dialogs used by network-manager-applet.
 nm-connection-editor

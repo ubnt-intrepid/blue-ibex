@@ -13,8 +13,9 @@ Ctrl+Space. Existing users must configure fcitx5 once (below).
   provide an equivalent autostart path, or fcitx5 never starts in its
   session.
 - The packaged `fcitx5-autostart` is deliberately not installed: its
-  `/etc/profile.d` script exports the legacy `GTK_IM_MODULE`. See the
-  comment in this feature's `packages.txt`.
+  `/etc/profile.d` script exports the legacy `GTK_IM_MODULE`, which is
+  discouraged on Wayland (see the environment section below for what
+  is set instead).
 
 ## Input-method environment
 
@@ -54,3 +55,13 @@ or copy the skeleton profile and re-login:
 ```bash
 install -Dm644 /etc/skel/.config/fcitx5/profile ~/.config/fcitx5/profile
 ```
+
+## Locale data
+
+fedora-bootc ships only `glibc-minimal-langpack`; the uBlue base
+carried `glibc-all-langpacks`. `ja_JP.UTF-8` is the working locale for
+the desktop, but hosts switched over from an anaconda install keep
+`LANG=en_US.UTF-8` in `/etc/locale.conf`, and without `en_US.utf8`
+present `setlocale()` fails process-wide (foot: "invalid locale,
+falling back to 'C-UTF-8'"). Both langpacks ship so either
+locale.conf choice works.

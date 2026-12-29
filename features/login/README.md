@@ -128,10 +128,13 @@ F45's UseKmsconVTConsole change wires logind's `autovt@.service` to
 `kmsconvt@.service` in the base's `/etc`, so switching to VT 2 and up
 spawns the kmscon console on demand — the rescue path when the greeter
 is down, and a real console for anyone who wants one. The `kmscon`
-pins in this feature's `packages.txt` exist for this fallback;
-`/etc/kmscon/kmscon.conf` theming ([../sway/README.md](../sway/README.md)) and its
-keyboard settings ([../keyboard/README.md](../keyboard/README.md)) still
-apply.
+and `kmscon-freetype` pins in this feature's `packages.txt` exist for
+this fallback: kmscon rides on the base shipping it (a base change
+must not silently drop the console), and without the freetype engine
+the console falls back to the packaged unifont and ignores its
+`font-name`. `/etc/kmscon/kmscon.conf` theming
+([../sway/README.md](../sway/README.md)) and its keyboard settings
+([../keyboard/README.md](../keyboard/README.md)) still apply.
 
 Starting a compositor from that console keeps the old constraint:
 kmscon owns the GPU while it runs, so use

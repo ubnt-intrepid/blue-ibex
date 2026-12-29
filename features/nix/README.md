@@ -6,6 +6,17 @@ three Fedora modes that carries this image's use cases end to end.
 Every user on the host can use Nix without any per-user setup; nobody
 needs `nixbld` group membership.
 
+The RPMs are deliberate: Fedora's own packaging (the F44 packaging
+change; flakes are on by default in its `/etc/nix/nix.conf`), not the
+upstream curl or Determinate installers, so nix upgrades ride the
+image's own dnf transactions with no second update channel. `nix` is
+the metapackage: it requires `nix-system` (the nixbld build users,
+which in turn pull `nix-filesystem`). `nix-daemon` and `nix-legacy`
+are named explicitly although weak deps would bring them: the daemon
+is the point of this mode and must not silently ride out through a
+weak-dep change, and `nix-legacy` (`nix-shell` for `shell.nix`
+projects) is load-bearing for devshell use.
+
 The three Fedora modes, for the record, because the choice is
 load-bearing on bootc:
 

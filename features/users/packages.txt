@@ -1,25 +1,7 @@
-# Packages installed by the users feature (YubiKey login factor and the
-# tokens' other interfaces). One per line; blank lines and # comments
-# are ignored.
-#
-# Security keys and authentication. pam-u2f and pamu2fcfg carry the
-# YubiKey login factor; the wiring and enrollment are day-2 host state
-# (README.md).
 pam-u2f
 pamu2fcfg
 yubikey-manager
 fprintd-pam
-# The same YubiKeys' other interfaces: opensc (PIV/smartcard), the
-# OpenPGP agent (gnupg2-scdaemon), and the CCID reader driver that makes
-# pcscd see the token at all. The uBlue base carried the first two (plus
-# pam_yubico for challenge-response); fedora-bootc ships none of them, so
-# they are plain pins now. pam_yubico is gone: nothing wires it into
-# login and the challenge-response mode never saw use. pcscd itself
-# rides in via yubikey-manager's pyscard dependency, but without the
-# ccid driver it saw no readers — opensc's tools and ykman's piv/openpgp
-# subcommands could not reach the key, while scdaemon (built-in CCID
-# support, no pcscd) worked all along. Pinning the driver closes that
-# gap.
 opensc
 gnupg2-scdaemon
 pcsc-lite-ccid

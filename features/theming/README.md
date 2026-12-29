@@ -26,6 +26,8 @@ need a rebuild, not just a file copy.
 
 Notes:
 
+- breeze-gtk-gtk3/gtk4 pull `breeze-gtk-common` (the theme assets) with
+  them; the GTK2 subpackage is deliberately not installed.
 - `gtk-theme-name` does not affect libadwaita apps; those follow the
   color-scheme, which is why it is set to dark explicitly. Breeze's
   GTK4 CSS only styles non-libadwaita GTK4 apps.

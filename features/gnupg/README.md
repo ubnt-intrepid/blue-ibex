@@ -17,10 +17,18 @@ built-in curses mode. Flavor selection is deliberate now:
   the curses fallback, and the chooser's `PINENTRY_BINARY` override
   stays in force.
 - `pinentry-qt` is the only GUI flavor left on F45 (gtk2 is retired;
-  tty and emacs are console-side); its Qt6/KF6/libsecret hard deps are
-  all already shipped, and it renders natively on Wayland.
+  tty and emacs are console-side). Its Qt6/KF6/libsecret hard deps are
+  all already shipped, so the pin adds about 220 KiB, and it renders
+  natively on Wayland — F45's qt6-qtbase-gui carries the libqwayland
+  platform plugin itself, so there is no qt6-qtwayland line (that
+  package is quickshell's compositor half).
+- The base `pinentry` package must stay unremoved: the flavor
+  hard-requires it (the chooser and the curses binary), so neither can
+  ride out through gnupg2's weak dep on it.
 
-The full rationale (including why the base `pinentry` package must stay
-— the flavor hard-requires the chooser and the curses binary) is the
-comment block in `packages.txt`. The YubiKeys' OpenPGP/scdaemon side is
+One cosmetic gap, accepted: `QT_QPA_PLATFORMTHEME` is not among the
+forwarded variables, so the Breeze Dark palette reaches the prompt only
+when the agent inherited the session environment.
+
+The YubiKeys' OpenPGP/scdaemon side is
 [users'](../users/README.md) story.

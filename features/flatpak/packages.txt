@@ -1,6 +1,1 @@
-# Packages installed by the flatpak feature. One per line; blank lines
-# and # comments are ignored.
-#
-# Browsers and other GUI applications come from Flathub (see the repo
-# README); the uBlue base shipped flatpak, fedora-bootc does not.
 flatpak

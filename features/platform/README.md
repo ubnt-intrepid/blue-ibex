@@ -9,7 +9,6 @@ systemd-oomd desktop defaults, per-user resource slices for graphical
 sessions, firewalld, and bolt for Thunderbolt device management.
 
 Most of these are preset-enabled by their packages; nothing ships in
-`files/`, and the per-package rationale lives as comments in
-`packages.txt`. Host-specific tuning (tuned profiles, firewalld zones)
+`files/`, and host-specific tuning (tuned profiles, firewalld zones)
 is day-2 host state under `/etc`, preserved across upgrades by the
 three-way merge.

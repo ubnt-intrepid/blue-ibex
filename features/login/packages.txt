@@ -1,36 +1,6 @@
-# Packages installed by the login feature (greetd/tuigreet front-end,
-# kmscon fallback console, oo7 keyring). One per line; blank lines and
-# # comments are ignored.
-#
-# Login front-end: greetd with tuigreet on VT 1. tuigreet relays the
-# PAM conversation greetd runs — the pam_u2f cue and PIN prompts
-# included (features/users) — and lists sessions from
-# /usr/share/wayland-sessions, which is what makes selecting a window
-# manager a login-time choice. The wiring (config, PAM deltas, the
-# tuigreet cache dir): README.md.
 greetd
 tuigreet
-# The VT console behind everything: F45's UseKmsconVTConsole ships
-# kmscon in the fedora-bootc base and wires logind's autovt@.service to
-# kmsconvt@.service, so VT 2 and up spawn the kmscon console on demand
-# — the rescue path when the greeter is down, and a real console for
-# anyone who wants one. kmsconvt@tty1 itself is disabled in services.txt
-# in favor of greetd. Pinning kmscon is deliberate: this fallback rides on
-# the base shipping it, so a base change cannot silently drop the
-# console.
-# kmscon-freetype renders the console through fontconfig (see
-# /etc/kmscon/kmscon.conf in this feature's files: Moralerspace Argon HW,
-# CJK-capable); the base does not carry it, and without it kmscon falls
-# back to the packaged unifont.
 kmscon
 kmscon-freetype
-# Secret Service and its portal backend. oo7-daemon implements
-# org.freedesktop.secrets; its user unit ships ImportCredential= and is
-# enabled globally in services.txt, so the keyring unlocks at session start
-# from a TPM-sealed per-user credential — PAM plays no part, which is
-# what keeps the keyring working through passwordless YubiKey logins
-# (README.md). oo7-portal serves the Secret interface to sandboxed apps;
-# a weak dep of oo7-daemon behind xdg-desktop-portal, pinned like the
-# others.
 oo7-daemon
 oo7-portal
