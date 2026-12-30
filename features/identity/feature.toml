@@ -1,0 +1,20 @@
+packages = [
+  "greetd",
+  "kmscon",
+  "kmscon-freetype",
+  "oo7-daemon",
+  "oo7-portal",
+  "tuigreet",
+]
+
+[services]
+enable = [
+  "greetd.service",
+]
+disable = [
+  "kmsconvt@tty1.service",
+]
+global-enable = [
+  "oo7-daemon.service",
+]
+set-default = "graphical.target"

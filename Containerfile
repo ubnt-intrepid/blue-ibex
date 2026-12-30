@@ -25,10 +25,15 @@ LABEL org.opencontainers.image.title="blue-ibex" \
 
 # Cache mounts speed up repeat local builds; the tmpfs keeps build-time
 # scratch out of the image. Neither leaks into the final image.
+# PYTHONDONTWRITEBYTECODE keeps the runner's stdlib imports from
+# rewriting the base's .pyc caches into the image layer: without it the
+# shipped pycs would differ from the base's for exactly the modules
+# build.py imports.
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=cache,dst=/var/cache \
     --mount=type=cache,dst=/var/log \
     --mount=type=tmpfs,dst=/tmp \
-    env BASE_VERSION="${BASE_VERSION}" /ctx/build_files/build.sh
+    env BASE_VERSION="${BASE_VERSION}" PYTHONDONTWRITEBYTECODE=1 \
+        python3 /ctx/build_files/build.py
 
 RUN bootc container lint
