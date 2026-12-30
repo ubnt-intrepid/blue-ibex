@@ -22,7 +22,8 @@ features/<name>/           # one directory per feature:
                            #   packages.txt, files/, services.txt,
                            #   build.sh (rare), README.md, verify.md
 build_files/build.sh       # the phase runner over features/ + image-level
-                           # contracts (initramfs, identity, signing key)
+                           # contracts (initramfs, os release, signing)
+build_files/signing/       # distribution trust policy, outside feature layout
 Containerfile              # build entrypoint: FROM fedora-bootc:<major>
 .github/workflows/         # build, lockfile verification
 cosign.pub                 # signature verification key shipped in the image
@@ -79,7 +80,7 @@ Details: [docs/deploy.md](docs/deploy.md).
   feature layout, where each kind of change goes and the documentation
   conventions. The global verification checklists live in
   [docs/verification.md](docs/verification.md).
-- [features/users/README.md](features/users/README.md) — creating
+- [features/yubikey/README.md](features/yubikey/README.md) — creating
   interactive users and the pam-u2f YubiKey login factor (day-2 host
   operation).
 

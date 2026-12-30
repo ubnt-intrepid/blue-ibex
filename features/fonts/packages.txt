@@ -1,5 +1,0 @@
-google-noto-sans-cjk-fonts
-google-noto-color-emoji-fonts
-curl
-unzip
-fontconfig

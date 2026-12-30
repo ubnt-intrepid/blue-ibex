@@ -1,2 +1,0 @@
-dracut
-plymouth-system-theme

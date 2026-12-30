@@ -1,7 +1,0 @@
-pipewire
-wireplumber
-pipewire-pulseaudio
-pipewire-alsa
-alsa-ucm
-pulseaudio-utils
-pavucontrol

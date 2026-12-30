@@ -1,7 +1,0 @@
-fcitx5
-fcitx5-skk
-fcitx5-configtool
-fcitx5-gtk
-fcitx5-qt
-glibc-langpack-ja
-glibc-langpack-en

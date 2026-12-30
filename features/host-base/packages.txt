@@ -1,0 +1,7 @@
+dracut
+htop
+libselinux-utils
+plymouth-system-theme
+policycoreutils-python-utils
+strace
+tmux

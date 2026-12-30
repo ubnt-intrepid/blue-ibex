@@ -1,4 +1,0 @@
-zsh
-chezmoi
-git
-podman-compose
