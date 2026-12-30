@@ -19,9 +19,9 @@ records the decisions behind them.
 
 ```text
 features/<name>/           # one directory per feature:
-                           #   packages.txt, files/, services.txt,
-                           #   build.sh (rare), README.md, verify.md
-build_files/build.sh       # the phase runner over features/ + image-level
+                           #   feature.toml, files/, build.sh (rare),
+                           #   README.md, verify.md
+build_files/build.py       # the phase runner over features/ + image-level
                            # contracts (initramfs, os release, signing)
 build_files/signing/       # distribution trust policy, outside feature layout
 Containerfile              # build entrypoint: FROM fedora-bootc:<major>

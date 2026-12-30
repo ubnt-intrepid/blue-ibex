@@ -68,7 +68,7 @@ Notes:
   and covers the kana/kanji an ASCII-only console could not — the font
   itself is the desktop fonts pin.
 - The shell's icon font (Font Awesome 7 Solid) is pinned in this
-  feature's `packages.txt`, referenced by name in
+  feature's `feature.toml`, referenced by name in
   `/etc/xdg/waybar/style.css`.
 
 ## Display profiles (kanshi)
@@ -151,7 +151,7 @@ this is also where their rationale lives.
 | Cursor (Sway, X11/XWayland, Qt) | `XCURSOR_THEME`/`XCURSOR_SIZE` from `/etc/environment.d/91-theme.conf` | `~/.config/environment.d/` |
 
 The dconf database under `/etc/dconf/db/local.d/` is compiled at build
-time (`dconf update` in `build_files/build.sh`); source edits therefore
+time (`dconf update` in `build_files/build.py`); source edits therefore
 need a rebuild, not just a file copy.
 
 Notes:
@@ -211,7 +211,7 @@ package ships Moralerspace, so this feature vendors it at build time:
   Both downloads are pinned so an upstream change breaks the build
   loudly instead of shipping an unverified binary.
 - The fontconfig caches that make it resolvable are baked at build time
-  by the global phase in `build_files/build.sh` — after this feature's
+  by the global phase in `build_files/build.py` — after this feature's
   script and after every feature's files tree, so a freshly created user
   sees the font with no per-user cache rebuild. The mechanism and the
   failure mode it prevents (fonts invisible to new users) are recorded
@@ -224,7 +224,7 @@ package ships Moralerspace, so this feature vendors it at build time:
 - `curl` and `unzip` — the download/verify/unpack tools `build.sh`
   uses. The base image ships both, but they are pinned so a base change
   cannot break the vendoring silently.
-- `fontconfig` — the bake in `build_files/build.sh` calls `fc-cache`,
+- `fontconfig` — the bake in `build_files/build.py` calls `fc-cache`,
   and fedora-bootc ships no fontconfig at all (no GUI stack), so this
   pin is load-bearing for the build itself.
 
@@ -269,7 +269,7 @@ searched only in the include-fragment directories and never resolve —
 so the include must carry the `.gz` suffix and the map must sit next to
 the `jp106.map.gz` it derives from. The bare-name lookup in
 `/etc/vconsole.conf` reaches this directory the same way it finds
-`jp106` itself. `kbd-misc` is pinned in this feature's `packages.txt`, and
+`jp106` itself. `kbd-misc` is pinned in this feature's `feature.toml`, and
 a future kbd data relocation breaks `loadkeys -b jp106-nocaps` (the
 container check in [verify.md](verify.md)) loudly instead
 of the console silently reverting to the default layout.
@@ -411,4 +411,4 @@ image formats, and `qt6-qtmultimedia` for media playback / album art
 in shell components (it pulls the ffmpeg-free stack and qt6-qtquick3d;
 the whole block adds about 57 MiB installed, dependencies included).
 `qt6-qtsvg` is a hard dependency of quickshell itself and needs no
-line in `packages.txt`.
+line in `feature.toml`.

@@ -21,7 +21,7 @@ authselect wiring and the key mapping are day-2 host state under
 |---|---|
 | Classic `useradd` accounts, not systemd-homed | homed was judged premature: with the host's full-disk LUKS, per-user storage buys no at-rest protection, and it costs a host-side fcontext rule pair, a `restorecon` per created user, and userdb-only records invisible to everything that greps `/etc/passwd`. Classic accounts resolve everywhere. |
 | `pam_u2f`, not homed's FIDO2 or `pam_yubico` | The stock module for exactly this: a FIDO2 presence assertion proves possession of the token with no secret exchange. `sufficient` keeps the password as a working fallback; nothing here needs the challenge-response machinery. |
-| `local` as the profile base, not Fedora's default `sssd` | The image removes the sssd stack (`features/host-base/packages-remove.txt`); the default profile would manage PAM for a service that does not exist. |
+| `local` as the profile base, not Fedora's default `sssd` | The image removes the sssd stack (`features/host-base/feature.toml`); the default profile would manage PAM for a service that does not exist. |
 | A custom profile copy, not `authselect enable-feature` on a stock one | The stock `with-pam-u2f` line is fixed at `pam_u2f.so cue` — authselect features take no parameters. The central authfile and the PIN requirement are edits to the profile's own templates. |
 | Central authfile `/etc/u2f_mappings/u2f_keys` | Enrollment is a root operation, and the factor must not live inside data a user could re-provision. pam_u2f(8) warns against authfiles in encrypted homes — the mapping must be readable before login — and absolute paths are opened as root, which is what makes a pre-authentication read of an `/etc` file work. |
 | PIN at the greeter, swaylock and the console fallback, touch elsewhere | The entry points take the extra step: the pam_u2f cue and PIN prompt arrive as PAM messages, which tuigreet relays at the greeter and which the console fallback rendered under kmscon — verified on this host, and the stack is the same `password-auth` either way. `sudo`, `su`, `chsh`, `vlock` stay at a touch so the PIN is not retyped all day. The split rides on `/etc/pam.d/greetd` and `/etc/pam.d/login`, whose auth substacks point at `password-auth` ([../identity/README.md](../identity/README.md)). |
@@ -130,14 +130,14 @@ sudo pamu2fcfg -u <name> >> /etc/u2f_mappings/u2f_keys
 The image could pre-wire the factor: ship the custom profile under
 `files/etc/authselect/custom/custom-u2f/` and run
 `authselect select custom/custom-u2f with-pam-u2f` in
-`build_files/build.sh`. That edits `/etc/pam.d` at build time, which
+`build_files/build.py`. That edits `/etc/pam.d` at build time, which
 bootc merges onto the host — the caveat the retired homed plan
 recorded, so it needs a container-build validation first. The
 authfile and enrollment stay host-side either way.
 
 ## Boundaries
 
-- The image's part is the packages (this feature's `packages.txt`) and
+- The image's part is the packages (this feature's `feature.toml`) and
   the PAM files' substacks ([../identity/README.md](../identity/README.md)); everything here is
   host-side.
 - `opensc`, `gnupg2-scdaemon` and the `pcsc-lite-ccid` reader driver
