@@ -348,11 +348,15 @@ def scan_feature_files(features: list[FeatureConfig]) -> dict[str, tuple[str, Pa
                     )
                     print("refusing to shadow silently; give the directory a single owner.", file=sys.stderr)
                     sys.exit(1)
-                print(
-                    f"Note: {rel} ships identically from {other_feature} and {feature.name}; "
-                    "copying once.",
-                    file=sys.stderr,
-                )
+                # Note only file duplicates, as the bash runner did:
+                # shared parent directories (etc, usr, ... tmpfiles.d
+                # today) are structural and would note on every build.
+                if kind == "file":
+                    print(
+                        f"Note: {rel} ships identically from {other_feature} and {feature.name}; "
+                        "copying once.",
+                        file=sys.stderr,
+                    )
             else:
                 owner[rel] = (feature.name, path)
     return owner
@@ -381,24 +385,34 @@ def copy_tree_verbose(source: Path, destination_root: Path) -> None:
 def copy_feature_files(features: list[FeatureConfig]) -> None:
     """Copy every feature's files tree over the package defaults, in
     feature order. Packages are installed first, so our files always
-    win. (The conflict pre-pass runs in scan_feature_files.)
+    win. The conflict pre-pass (scan_feature_files) deduplicates
+    multi-feature ownership into one entry per shipped path, so the
+    copy below walks the owner map grouped per feature — keeping the
+    banner-then-entries log structure the bash runner had. Parent
+    directories are always owned by an earlier-or-equal feature and
+    sort before their children, so every parent exists (with its
+    shipped mode) before the files under it land.
     """
     owner = scan_feature_files(features)
-    for rel in sorted(owner):
-        feature_name, entry = owner[rel]
-        target = Path("/") / rel
-        if entry.is_dir():
-            target.mkdir(parents=True, exist_ok=True)
-            os.chmod(target, entry.stat().st_mode & 0o7777)
-        elif entry.is_file():
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(entry, target)
-            print(f"'{entry}' -> '{target}'")
-        else:
-            fail(f"Refusing to ship non-regular file: {entry}")
+    by_feature: dict[str, list[tuple[str, Path]]] = {}
+    for rel, (name, entry) in owner.items():
+        by_feature.setdefault(name, []).append((rel, entry))
     for feature in features:
-        if (feature.dir / "files").is_dir():
-            print(f"[feature: {feature.name}] copying files")
+        entries = by_feature.get(feature.name)
+        if not entries:
+            continue
+        print(f"[feature: {feature.name}] copying files")
+        for rel, entry in sorted(entries):
+            target = Path("/") / rel
+            if entry.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+                os.chmod(target, entry.stat().st_mode & 0o7777)
+            elif entry.is_file():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(entry, target)
+                print(f"'{entry}' -> '{target}'")
+            else:
+                fail(f"Refusing to ship non-regular file: {entry}")
 
 
 def copy_signing_files() -> None:
