@@ -298,11 +298,12 @@ def scan_feature_files(features: list[FeatureConfig]) -> dict[str, tuple[str, Pa
     """Pre-pass over every feature's files tree before anything is
     copied. The copy phase turns the multi-tree layout's failure mode
     into a build failure: two features shipping the same path is only
-    legal when the content is byte-identical (logged, copied once),
-    never a silent shadow. Only regular files and directories may ship
-    — a symlink or device would dodge the content check.
+    legal when the node kind and metadata agree. Files must be
+    byte-identical and have identical mode bits; directories must have
+    identical mode bits. Only regular files and directories may ship —
+    a symlink or device would dodge the content check.
 
-    Returns relative path -> (owning feature name, source file).
+    Returns relative path -> (owning feature name, source node).
     """
     owner: dict[str, tuple[str, Path]] = {}
     for feature in features:
@@ -312,24 +313,46 @@ def scan_feature_files(features: list[FeatureConfig]) -> dict[str, tuple[str, Pa
         for entry in sorted(source.rglob("*")):
             if entry.is_symlink() or not (entry.is_file() or entry.is_dir()):
                 fail(f"Refusing to ship non-regular file: {entry}")
-        for path in sorted(p for p in source.rglob("*") if p.is_file()):
+        for path in sorted(source.rglob("*")):
             rel = path.relative_to(source).as_posix()
+            kind = "directory" if path.is_dir() else "file"
             if rel in owner:
                 other_feature, other_path = owner[rel]
-                if file_digest(path) == file_digest(other_path):
+                other_kind = "directory" if other_path.is_dir() else "file"
+                if kind != other_kind:
                     print(
-                        f"Note: {rel} ships identically from {other_feature} and {feature.name}; "
-                        "copying once.",
+                        f"{rel} is shipped as a {other_kind} by {other_feature} "
+                        f"and as a {kind} by {feature.name};",
                         file=sys.stderr,
                     )
-                else:
+                    print("refusing to shadow a node with a different type.", file=sys.stderr)
+                    sys.exit(1)
+                if kind == "file" and (
+                    file_digest(path) != file_digest(other_path)
+                    or path.stat().st_mode & 0o7777 != other_path.stat().st_mode & 0o7777
+                ):
                     print(
                         f"{rel} is shipped by both {other_feature} and {feature.name} "
-                        "with different content;",
+                        "with different content or modes;",
                         file=sys.stderr,
                     )
                     print("refusing to shadow silently; give the file a single owner.", file=sys.stderr)
                     sys.exit(1)
+                if kind == "directory" and (
+                    path.stat().st_mode & 0o7777 != other_path.stat().st_mode & 0o7777
+                ):
+                    print(
+                        f"{rel} is shipped as a directory by both {other_feature} "
+                        f"and {feature.name} with different modes;",
+                        file=sys.stderr,
+                    )
+                    print("refusing to shadow silently; give the directory a single owner.", file=sys.stderr)
+                    sys.exit(1)
+                print(
+                    f"Note: {rel} ships identically from {other_feature} and {feature.name}; "
+                    "copying once.",
+                    file=sys.stderr,
+                )
             else:
                 owner[rel] = (feature.name, path)
     return owner
@@ -360,13 +383,22 @@ def copy_feature_files(features: list[FeatureConfig]) -> None:
     feature order. Packages are installed first, so our files always
     win. (The conflict pre-pass runs in scan_feature_files.)
     """
-    scan_feature_files(features)
+    owner = scan_feature_files(features)
+    for rel in sorted(owner):
+        feature_name, entry = owner[rel]
+        target = Path("/") / rel
+        if entry.is_dir():
+            target.mkdir(parents=True, exist_ok=True)
+            os.chmod(target, entry.stat().st_mode & 0o7777)
+        elif entry.is_file():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(entry, target)
+            print(f"'{entry}' -> '{target}'")
+        else:
+            fail(f"Refusing to ship non-regular file: {entry}")
     for feature in features:
-        source = feature.dir / "files"
-        if not source.is_dir():
-            continue
-        print(f"[feature: {feature.name}] copying files")
-        copy_tree_verbose(source, Path("/"))
+        if (feature.dir / "files").is_dir():
+            print(f"[feature: {feature.name}] copying files")
 
 
 def copy_signing_files() -> None:

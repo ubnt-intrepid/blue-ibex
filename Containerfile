@@ -1,7 +1,7 @@
 FROM scratch AS ctx
 COPY build_files /build_files
 COPY features /features
-# The public key must exist at build time: build.sh installs it into the
+# The public key must exist at build time: build.py installs it into the
 # image to pair with the shipped signature enforcement policy.
 COPY cosign.pub /cosign.pub
 
@@ -14,9 +14,9 @@ FROM quay.io/fedora/fedora-bootc:45
 
 # Version of the base image (e.g. "45.20261217.0"). CI extracts it from the
 # base image's org.opencontainers.image.version label and passes it via
-# --build-arg so build.sh can stamp a dated version into os-release; the
+# --build-arg so build.py can stamp a dated version into os-release; the
 # fedora-bootc os-release itself carries only VERSION_ID. Empty for local
-# builds: build.sh then falls back to os-release.
+# builds: build.py then falls back to os-release.
 ARG BASE_VERSION=""
 
 LABEL org.opencontainers.image.title="blue-ibex" \

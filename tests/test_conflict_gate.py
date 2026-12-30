@@ -55,7 +55,50 @@ def test_disjoint_features_do_not_conflict(tmp_path):
     first = make_files_feature(tmp_path, "aaa", {"etc/a.conf": "a"})
     second = make_files_feature(tmp_path, "bbb", {"etc/b.conf": "b"})
     owner = build.scan_feature_files([first, second])
-    assert set(owner) == {"etc/a.conf", "etc/b.conf"}
+    assert set(owner) == {"etc", "etc/a.conf", "etc/b.conf"}
+
+
+def test_file_directory_type_conflict_fails(tmp_path, capsys):
+    first = make_files_feature(tmp_path, "aaa", {"etc/path": "file"})
+    second = make_files_feature(tmp_path, "bbb", {})
+    (second.dir / "files" / "etc" / "path").mkdir(parents=True)
+
+    with pytest.raises(SystemExit):
+        build.scan_feature_files([first, second])
+    err = capsys.readouterr().err
+    assert "as a file" in err
+    assert "as a directory" in err
+    assert "different type" in err
+
+
+def test_directory_mode_conflict_fails(tmp_path, capsys):
+    first = make_files_feature(tmp_path, "aaa", {})
+    second = make_files_feature(tmp_path, "bbb", {})
+    first_dir = first.dir / "files" / "etc" / "shared"
+    second_dir = second.dir / "files" / "etc" / "shared"
+    first_dir.mkdir(parents=True)
+    second_dir.mkdir(parents=True)
+    os.chmod(first_dir, 0o750)
+    os.chmod(second_dir, 0o700)
+
+    with pytest.raises(SystemExit):
+        build.scan_feature_files([first, second])
+    err = capsys.readouterr().err
+    assert "different modes" in err
+    assert "aaa" in err and "bbb" in err
+
+
+def test_identical_file_with_different_modes_fails(tmp_path, capsys):
+    first = make_files_feature(tmp_path, "aaa", {"etc/shared.conf": "same"})
+    second = make_files_feature(tmp_path, "bbb", {"etc/shared.conf": "same"})
+    os.chmod(first.dir / "files" / "etc" / "shared.conf", 0o600)
+    os.chmod(second.dir / "files" / "etc" / "shared.conf", 0o755)
+
+    with pytest.raises(SystemExit):
+        build.scan_feature_files([first, second])
+    err = capsys.readouterr().err
+    assert "different content or modes" in err
+    assert "aaa" in err and "bbb" in err
 
 
 def test_copy_preserves_modes_and_creates_directories(tmp_path):
