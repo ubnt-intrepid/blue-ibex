@@ -140,7 +140,7 @@ recipe on the retired `base-main` 45.20261206 was 3.27 GB layered /
 2.36 GB rechunked.
 
 Known floor: the build regenerates the initramfs (see
-`build_files/build.sh`), and dracut output is not byte-reproducible,
+`build_files/build.py`), and dracut output is not byte-reproducible,
 so the layer holding the kernel's `initramfs.img` changes on every
 build even in weeks the kernel RPM did not. Weekly deltas therefore
 include that file (~50-100 MB); everything else rides layer reuse.
@@ -223,7 +223,7 @@ Never commit `cosign.key`. Leaking it allows anyone to sign images that
 hosts trusting `cosign.pub` will accept.
 
 `cosign.pub` is required at build time: the Containerfile copies it
-into the build context and `build.sh` installs it as
+into the build context and `build.py` installs it as
 `/etc/pki/containers/blue-ibex.pub`, where the shipped enforcement
 policy depends on it. A build without the key fails instead of
 producing an image that would reject its own updates.

@@ -1,0 +1,36 @@
+packages = [
+  "bzip2-devel",
+  "chezmoi",
+  "flatpak",
+  "gcc",
+  "gcc-c++",
+  "gdbm-devel",
+  "git",
+  "glibc-devel",
+  "libatomic",
+  "libffi-devel",
+  "libuuid-devel",
+  "make",
+  "ncurses-devel",
+  "nix",
+  "nix-daemon",
+  "nix-legacy",
+  "openssl-devel",
+  "patch",
+  "podman-compose",
+  "readline-devel",
+  "ripgrep",
+  "rsync",
+  "sqlite-devel",
+  "xz-devel",
+  "zip",
+  "zlib-ng-compat-devel",
+  "zsh",
+]
+
+[services]
+enable = [
+  "var-nix.service",
+  "nix.mount",
+  "nix-daemon.service",
+]

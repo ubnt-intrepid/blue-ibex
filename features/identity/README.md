@@ -17,8 +17,8 @@ rescue path and the console fallback.
 
 ## greetd and tuigreet
 
-`greetd` and `tuigreet` are pinned in this feature's `packages.txt`, and
-`services.txt` enables `greetd.service` — which installs the
+`greetd` and `tuigreet` are pinned in this feature's `feature.toml`, and
+the `[services]` declaration enables `greetd.service` — which installs the
 `display-manager.service` alias `graphical.target` wants — and
 disables the base-enabled `kmsconvt@tty1` so the greeter takes VT 1
 cleanly. The Fedora unit conflicts `getty@tty1` and `kmsconvt@tty1`
@@ -80,8 +80,8 @@ after touch logins; the unlock is now a property of the machine rather
 than of the authentication path:
 
 - The image pins `oo7-daemon` and `oo7-portal`
-  (this feature's `packages.txt`) and enables the daemon's user unit
-  globally in `services.txt`. The unit is also D-Bus-activated
+  (this feature's `feature.toml`) and enables the daemon's user unit
+  globally via `[services]`. The unit is also D-Bus-activated
   on `org.freedesktop.secrets`, so it comes up even without the
   enable — the enable only moves the unlock to session start, ahead of
   the first client.
@@ -132,7 +132,7 @@ F45's UseKmsconVTConsole change wires logind's `autovt@.service` to
 `kmsconvt@.service` in the base's `/etc`, so switching to VT 2 and up
 spawns the kmscon console on demand — the rescue path when the greeter
 is down, and a real console for anyone who wants one. The `kmscon`
-and `kmscon-freetype` pins in this feature's `packages.txt` exist for
+and `kmscon-freetype` pins in this feature's `feature.toml` exist for
 this fallback: kmscon rides on the base shipping it (a base change
 must not silently drop the console), and without the freetype engine
 the console falls back to the packaged unifont and ignores its

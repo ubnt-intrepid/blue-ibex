@@ -4,6 +4,7 @@
 .git
 .github
 docs
+tests
 features/*/README.md
 features/*/verify.md
 _build_*
@@ -12,3 +13,4 @@ _build-*/**
 *_rpm-ostree_*
 output
 cosign.key
+__pycache__

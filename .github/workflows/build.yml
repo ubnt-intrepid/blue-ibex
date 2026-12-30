@@ -49,8 +49,29 @@ jobs:
           persist-credentials: false
       - uses: github/gh-actions-lock@verify/v0.5.1
 
+  test:
+    name: Unit tests
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    # Seconds against the build job's minutes: the invariant logic
+    # (collect purity, conflict gate, schema validation) is tested
+    # here without a container build, so a regression fails fast.
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run pytest
+        run: |
+          set -euo pipefail
+          python3 --version
+          python3 -m venv /tmp/pytest
+          /tmp/pytest/bin/pip --quiet install pytest
+          /tmp/pytest/bin/python -m pytest tests/ -v
+
   build:
-    needs: verify-lockfile
+    needs: [verify-lockfile, test]
     name: Build image
     runs-on: ubuntu-26.04
     # Generous ceiling: publishing runs add the rechunk step on top of
@@ -103,7 +124,7 @@ jobs:
           printf 'tags=%s\n' "${tags[*]}" >> "${GITHUB_OUTPUT}"
 
       # fedora-bootc's os-release has no OSTREE_VERSION (only VERSION_ID), so
-      # CI passes the base image's version label to build.sh as BASE_VERSION;
+      # CI passes the base image's version label to build.py as BASE_VERSION;
       # the rebrand then stamps a dated version into os-release and the GRUB
       # menu. Pulling here also warms the layer cache for the build step.
       - name: Resolve base image version

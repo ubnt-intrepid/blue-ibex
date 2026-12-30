@@ -38,8 +38,8 @@ rpm -q sway foot waybar  # replace with the package names under test
 ```
 
 For package removals, also verify the corresponding leave-in or absent
-behavior on a booted host. The package inventory in
-`features/*/packages.txt` and `features/host-base/packages-remove.txt`
+behavior on a booted host. The package inventory in each feature's
+`feature.toml` and host-base's `remove` list
 is the source of truth; do not maintain a historical inventory anywhere.
 
 ## Host checks

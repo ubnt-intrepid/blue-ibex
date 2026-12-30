@@ -17,16 +17,52 @@ does with the result. The global verification checklists live in
   hosts pick the result up with `bootc upgrade`.
 - Runners are `x86_64`; build on the architecture you will boot.
 
+## The runner runtime, and the toolchain escalation path
+
+`build_files/build.py` is standard-library Python only — the feature
+declarations are TOML read with the stdlib `tomllib` — and it executes
+inside the target image's single RUN on the fedora-bootc base's own
+python3. That makes the base's python3 the one observed build-time
+dependency: nothing is installed into the image for the build, and if
+a weekly rebuild ever fails loudly on python3's absence, the fix is
+the escalation below, not an in-image install. (The tests in `tests/`
+and their dev dependencies run CI-side and never enter the image.)
+
+If a build-time dependency ever exceeds the stdlib, add a ctx-side
+toolchain stage instead of packages in the image:
+
+```dockerfile
+FROM fedora:<same major as the base> AS toolchain
+# dnf install <the runner's build-time dependencies>
+# (keep the install before any COPY so feature edits do not rebuild
+#  this stage)
+
+FROM quay.io/fedora/fedora-bootc:<major>
+RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
+    --mount=type=bind,from=toolchain,source=/,target=/toolchain \
+    env PYTHONHOME=/toolchain/usr \
+        LD_LIBRARY_PATH=/toolchain/usr/lib64 \
+        /toolchain/usr/bin/python3 /ctx/build_files/build.py
+```
+
+Keep the toolchain `FROM` on the same Fedora major as the base: the
+glibc compatibility promise only makes an *older* toolchain safe on a
+*newer* base, so both lines move together at a major bump — the same
+sync discipline as `BASE_IMAGE` in the build workflow. The mutating
+tools (dnf5, dracut, systemctl, lsinitrd) stay target-owned in either
+shape: the image's own binaries are the ones the deployed host
+exercises.
+
 ## Repository map
 
 | Path | Role |
 |---|---|
-| `features/<name>/` | One directory per feature: package lists, files tree, service actions, an optional build step, and the README that owns the feature's rationale. The directory listing is the map of what the image changes. |
-| `build_files/build.sh` | The phase runner: fixed-order phases that consume every feature (install, remove, feature scripts, files, dconf, fontconfig bake, initramfs + assertions, distribution policy, signing key, os-release rebrand, services). Heavily commented — read it before changing build behavior. |
+| `features/<name>/` | One directory per feature: its `feature.toml` declaration, files tree, an optional build step, and the README that owns the feature's rationale. The directory listing is the map of what the image changes. |
+| `build_files/build.py` | The phase runner: fixed-order phases that consume every feature (install, remove, feature scripts, files, dconf, fontconfig bake, initramfs + assertions, distribution policy, signing key, os-release rebrand, services). Standard-library Python, heavily commented — read it before changing build behavior. |
 | `build_files/signing/` | Distribution infrastructure: signature policy and registry configuration copied into the image outside the feature runner. |
 | `cosign.pub` | Signature verification key, shipped in the image; the build fails without it. |
 | `docs/` | Cross-cutting documents only: [deploy.md](docs/deploy.md) (build, publish, deploy, signing) and [verification.md](docs/verification.md) (the global checklists). |
-| `.github/workflows/` | Build and lockfile verification. |
+| `.github/workflows/` | Build, unit tests, and lockfile verification. |
 
 ## The feature layout
 
@@ -36,10 +72,8 @@ its directory:
 
 ```text
 features/<name>/
-  packages.txt         # packages to install — a bare list, no comments
-  packages-remove.txt  # packages to remove, same bare-list format
+  feature.toml         # the declaration: packages, remove, [services] — bare, no comments
   files/               # copied over package defaults, by absolute path
-  services.txt         # enable/disable/global-enable/global-disable/set-default lines
   build.sh             # rare: a build step beyond packages/files/services
   README.md            # the feature's rationale — packages, files, services
   verify.md            # change-specific checks (optional)
@@ -68,10 +102,11 @@ them. Rules that keep the layout sound:
 
 ## Documentation rules
 
-- Package lists are bare: one package per line, blank lines allowed, no
-  comments. Every rationale — package pins against base-image changes,
+- feature.toml declarations are bare: entries carry no comments and no
+  inline metadata, and unknown keys or wrong types fail the build at
+  load time. Every rationale — package pins against base-image changes,
   weak-dependency notes, deliberately-absent packages — lives in the
-  feature's README, next to the files and services it explains.
+  feature's README, next to the declarations and files it explains.
 - Files under `features/*/files/` ship without comments. Accumulated
   comment blocks make three-way merges against the distribution files
   they shadow fragile, so the decisions behind a config file — its
@@ -85,21 +120,22 @@ them. Rules that keep the layout sound:
 
 ## Common changes
 
-- **Add a package**: append it to the owning feature's
-  `packages.txt` — or create a feature directory (schema above) when
-  nothing owns the concern. Non-obvious pins (against a base-image
+- **Add a package**: append it to the owning feature's `packages`
+  array in `feature.toml` — or create a feature directory (schema above)
+  when nothing owns the concern. Non-obvious pins (against a base-image
   change, a weak dependency, a deliberate absence) say so in the
   feature's README.
-- **Remove a base-image package**: append it to
-  `features/host-base/packages-remove.txt`. Names the base no longer
-  ships are skipped, not fatal.
+- **Remove a base-image package**: append it to the `remove` array in
+  `features/host-base/feature.toml`. Names the base no longer ships
+  are skipped, not fatal.
 - **Change a config file**: edit or add under the owning feature's
   `files/` at the absolute path. Packages install before the files
   phase, so our files always win. Keep the file comment-free; the
   rationale belongs in the feature README.
-- **Enable or disable a service**: add a line to the feature's
-  `services.txt` — `enable|disable|global-enable|global-disable <unit>`
-  or `set-default <target>`.
+- **Enable or disable a service**: declare it under `[services]` in the
+  feature's `feature.toml`: `enable`, `disable`, `global-enable` and
+  `global-disable` take unit lists, `set-default` takes a target.
+  `global-*` maps to `systemctl --global`.
 - **A build step beyond packages/files/services**: add
   `features/<name>/build.sh`. It runs in the feature-scripts phase,
   after the package transactions and before the files phase; this is
@@ -110,7 +146,7 @@ them. Rules that keep the layout sound:
 - **Login front-end**: [features/identity/README.md](features/identity/README.md)
   owns the greetd, PAM, keyring and console-stack details.
 - **Change initramfs content**: regeneration and assertions live in
-  `build_files/build.sh` — read that block before changing it. Do not
+  `build_files/build.py` — read that block before changing it. Do not
   duplicate initramfs checks in feature verify.md; the build's
   assertions are the gate for initramfs behavior.
 - **Rebase onto a new base**: change the `FROM` line in the
@@ -151,4 +187,7 @@ podman build --pull=always -t localhost/blue-ibex:latest .
 
 The build ends with `bootc container lint`, so a successful build is a
 rough sanity check. If rootless podman cannot create the build storage,
-run the same command with `sudo`.
+run the same command with `sudo`. The runner's invariant logic —
+collect purity, the files conflict gate, the declaration schema — is
+unit-tested without a container: `python3 -m pytest tests/`. CI runs
+the same suite in a job the build job needs.
