@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 import pytest
 
@@ -109,3 +110,39 @@ def test_copy_preserves_modes_and_creates_directories(tmp_path):
     copied = tmp_path / "destination" / "etc" / "sub" / "deep.conf"
     assert copied.read_text() == "content"
     assert (copied.stat().st_mode & 0o7777) == 0o600
+
+
+@pytest.fixture(params=["feature", "signing"])
+def copy_files(tmp_path, monkeypatch, request):
+    feature = make_files_feature(tmp_path, "aaa", {"etc/test.conf": "content"})
+    source = feature.dir / "files" / "etc" / "test.conf"
+    destination = tmp_path / "destination"
+    if request.param == "feature":
+        monkeypatch.setattr(build, "Path", lambda path: destination if path == "/" else Path(path))
+        copy = lambda: build.copy_feature_files([feature])
+    else:
+        copy = lambda: build.copy_tree_verbose(feature.dir / "files", destination)
+    return source, destination / "etc" / "test.conf", copy
+
+
+def test_copy_overwrites_exact_file_preserving_metadata(copy_files):
+    source, target, copy = copy_files
+    target.parent.mkdir(parents=True)
+    target.write_text("old")
+    os.chmod(source, 0o600)
+    os.utime(source, ns=(1_600_000_000_000_000_000, 1_600_000_000_000_000_000))
+
+    copy()
+
+    assert target.read_text() == "content"
+    assert target.stat().st_mode & 0o7777 == 0o600
+    assert target.stat().st_mtime_ns == source.stat().st_mtime_ns
+
+
+def test_copy_rejects_directory_at_file_destination(copy_files):
+    source, target, copy = copy_files
+    target.mkdir(parents=True)
+
+    with pytest.raises(IsADirectoryError):
+        copy()
+    assert not (target / source.name).exists()

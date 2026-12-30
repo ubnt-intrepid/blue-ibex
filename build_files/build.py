@@ -376,7 +376,8 @@ def copy_tree_verbose(source: Path, destination_root: Path) -> None:
             os.chmod(target, entry.stat().st_mode & 0o7777)
         elif entry.is_file():
             target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(entry, target)
+            shutil.copyfile(entry, target)
+            shutil.copystat(entry, target)
             print(f"'{entry}' -> '{target}'")
         else:
             fail(f"Refusing to ship non-regular file: {entry}")
@@ -409,7 +410,8 @@ def copy_feature_files(features: list[FeatureConfig]) -> None:
                 os.chmod(target, entry.stat().st_mode & 0o7777)
             elif entry.is_file():
                 target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(entry, target)
+                shutil.copyfile(entry, target)
+                shutil.copystat(entry, target)
                 print(f"'{entry}' -> '{target}'")
             else:
                 fail(f"Refusing to ship non-regular file: {entry}")
